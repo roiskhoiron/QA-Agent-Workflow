@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # hooks/qa-guard.sh: dorman di luar mode QA; pagar QA, mode buta, dan mode audit.
-source "$(dirname "$0")/lib.sh"
+source "$(dirname "$0")/../../../tests/lib.sh"
 REPO="$(cd "$(dirname "$0")/.." && pwd -P)"
 G="$REPO/hooks/qa-guard.sh"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT

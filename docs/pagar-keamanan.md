@@ -1,6 +1,6 @@
 # Pagar keamanan
 
-`hooks/qa-guard.sh` dipasang sebagai hook di semua coding agent yang didukung. Ia **dorman** di luar sesi QA, supaya sesi Coder workflow delivery di komputer yang sama tidak terganggu. Pagar menyala bila:
+`adapters/claude-code/hooks/qa-guard.sh` dipasang sebagai hook (untuk pemakaian lewat coding agent/harness; runtime `agent` memakai `config/policies.yaml` dengan aturan yang sama) di semua coding agent yang didukung. Ia **dorman** di luar sesi QA, supaya sesi Coder workflow delivery di komputer yang sama tidak terganggu. Pagar menyala bila:
 - skill QA menyalakan mode lewat `qa-mode.sh qa on` (langkah 0 tiap perintah; teammate ikut mode SPV-nya), atau
 - env `QA_AGENT_WORKFLOW=1` (otomatis untuk Claude Code yang dipasang dengan `--scope project`).
 

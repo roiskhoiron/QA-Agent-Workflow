@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pasang QA agent workflow untuk satu atau beberapa coding agent. Idempotent.
+# Pasang QA agent workflow ke coding agent (harness) - opsional; runtime sendiri: `agent` CLI. Idempotent.
 #
 # Usage: install.sh [--agent LIST] [--scope global|project] [--project DIR] [--home DIR] [--force]
 #   --agent    claude,codex,gemini,cursor,opencode (pisah koma) atau all. Default: claude.
@@ -9,7 +9,8 @@
 #   --force    timpa skill bernama sama milik workflow lain (mis. /validate-tiket workflow Mobile).
 # Tanpa --agent/--scope dan dijalankan di terminal → menu interaktif.
 set -euo pipefail
-REPO="$(cd "$(dirname "$0")" && pwd -P)"
+ADAPTER="$(cd "$(dirname "$0")" && pwd -P)"   # adapters/claude-code
+REPO="$(cd "$ADAPTER/../.." && pwd -P)"        # spec root: skills/, agents/, templates/
 ALL_AGENTS="claude codex gemini cursor opencode"
 DEST="$HOME"; CUSTOM=0; AGENTS=''; SCOPE=''; PROJ=''; FORCE=0
 
@@ -64,7 +65,7 @@ fi
 command -v jq >/dev/null || die "jq tidak ditemukan (brew install jq / apt install jq)"
 command -v python3 >/dev/null || die "python3 tidak ditemukan"
 
-GUARD="$REPO/hooks/qa-guard.sh"
+GUARD="$ADAPTER/hooks/qa-guard.sh"
 GUARD_CMD="\"$GUARD\""
 NOTES=''
 note() { NOTES="$NOTES
@@ -141,7 +142,7 @@ merge_hook() { # file event matcher
 }
 
 append_instructions() { # file [frontmatter untuk file baru]
-  local f=$1 T="$REPO/templates/agent-instructions.md"
+  local f=$1 T="$ADAPTER/templates/agent-instructions.md"
   mkdir -p "$(dirname "$f")"
   grep -qsE '^# QA agent workflow' "$f" && return 0
   if [ -n "${2:-}" ] && [ ! -s "$f" ]; then printf '%s\n' "$2" > "$f"; fi
@@ -218,7 +219,7 @@ install_opencode() {
   mkdir -p "$O/plugins"
   g=$(jq -cn --arg g "$GUARD" '$g')
   GUARD_JSON="$g" python3 -c 'import os,sys; print(open(sys.argv[1]).read().replace("__GUARD__", os.environ["GUARD_JSON"]), end="")' \
-    "$REPO/templates/opencode-guard.js" > "$O/plugins/qa-agent-workflow-guard.js"
+    "$ADAPTER/templates/opencode-guard.js" > "$O/plugins/qa-agent-workflow-guard.js"
   exclude .opencode/plugins/qa-agent-workflow-guard.js
   if [ "$SCOPE" = global ]; then append_instructions "$O/AGENTS.md"; else append_instructions "$PROJ/AGENTS.md"; fi
 }

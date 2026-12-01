@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # install.sh: tiap coding agent dapat skill, agen, hook qa-guard, instruksi; idempotent; berdampingan dengan workflow lain.
-source "$(dirname "$0")/lib.sh"
-REPO="$(cd "$(dirname "$0")/.." && pwd -P)"
+source "$(dirname "$0")/../../../tests/lib.sh"
+REPO="$(cd "$(dirname "$0")/.." && pwd -P)"   # adapters/claude-code
+ROOT="$(cd "$REPO/../.." && pwd -P)"            # spec root
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 is_link() { [ -L "$1" ] && echo yes || echo no; }
 qa_n() { jq --arg ev "$2" '[.hooks[$ev][]? | select(any(.hooks[]?; .command|test("qa-guard.sh")))] | length' "$1"; }
@@ -14,7 +15,7 @@ echo '{"theme":"x"}' > "$H/.gemini/settings.json"
 assert_exit 0 "global all run 1" -- "${I[@]}" --home "$H" --agent all --scope global
 assert_exit 0 "global all run 2 (idempotent)" -- "${I[@]}" --home "$H" --agent all --scope global
 S="$H/.claude/settings.json"
-assert_eq "$REPO" "$(cd "$H/.agent-workflow/qa-repo" && pwd -P)" "jangkar ~/.agent-workflow/qa-repo"
+assert_eq "$ROOT" "$(cd "$H/.agent-workflow/qa-repo" && pwd -P)" "jangkar ~/.agent-workflow/qa-repo"
 assert_eq yes "$(is_link "$H/.claude/skills/develop-tiket")" "claude: skill flow"
 assert_eq yes "$(is_link "$H/.claude/skills/design-tests")" "claude: skill internal"
 assert_eq yes "$(is_link "$H/.claude/skills/_qa-agent-workflow-shared")" "claude: shared"
@@ -40,7 +41,7 @@ ln -s "$T/mobile/skills/validate-tiket" "$H2/.claude/skills/validate-tiket"
 assert_exit 2 "skill milik workflow lain tidak ditimpa diam-diam" -- "${I[@]}" --home "$H2" --agent claude
 assert_eq "$T/mobile/skills/validate-tiket" "$(readlink "$H2/.claude/skills/validate-tiket")" "skill workflow lain tetap utuh"
 assert_exit 0 "--force menimpa" -- "${I[@]}" --home "$H2" --agent claude --force
-assert_eq "$REPO/skills/validate-tiket" "$(readlink "$H2/.claude/skills/validate-tiket")" "--force: skill QA terpasang"
+assert_eq "$ROOT/skills/validate-tiket" "$(readlink "$H2/.claude/skills/validate-tiket")" "--force: skill QA terpasang"
 
 # ---- project scope ----
 P="$T/proj"; git init -q "$P"; echo "# Tim" > "$P/AGENTS.md"; git -C "$P" add AGENTS.md
@@ -59,7 +60,7 @@ assert_eq "" "$untracked" "project: file buatan installer di-exclude"
 # ---- argumen salah ----
 assert_exit 2 "agen tidak dikenal" -- "${I[@]}" --home "$T/h4" --agent vim
 assert_exit 2 "scope salah" -- "${I[@]}" --home "$T/h4" --scope semua
-assert_exit 2 "project = repo workflow" -- "${I[@]}" --home "$T/h4" --scope project --project "$REPO"
+assert_exit 2 "project = repo workflow" -- "${I[@]}" --home "$T/h4" --scope project --project "$ROOT"
 
 # ---- opencode plugin meneruskan ke guard (butuh node) ----
 if command -v node >/dev/null; then

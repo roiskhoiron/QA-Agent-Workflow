@@ -5,15 +5,15 @@
 3. Pasang dan cek:
    ```bash
    git clone https://github.com/roiskhoiron/QA-Agent-Workflow ~/qa-agent-workflow
-   bash ~/qa-agent-workflow/install.sh && bash ~/qa-agent-workflow/tests/run.sh   # harus "ALL PASS"
+   bash ~/qa-agent-workflow/adapters/claude-code/install.sh && bash ~/qa-agent-workflow/tests/run.sh   # harus "ALL PASS"
    ```
 
 ## Pilih coding agent dan scope
 ```bash
-bash install.sh                                           # menu interaktif
-bash install.sh --agent claude                            # Claude Code, global
-bash install.sh --agent all --scope project --project ~/work/app
-bash install.sh --help
+bash adapters/claude-code/install.sh                                           # menu interaktif
+bash adapters/claude-code/install.sh --agent claude                            # Claude Code, global
+bash adapters/claude-code/install.sh --agent all --scope project --project ~/work/app
+bash adapters/claude-code/install.sh --help
 ```
 
 | Agen | Skill | Hook guard | Instruksi |

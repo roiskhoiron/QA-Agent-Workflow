@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # bin/qa-mode.sh: penanda mode qa/blind/audit per pid, penanda pid mati dibersihkan.
-source "$(dirname "$0")/lib.sh"
+source "$(dirname "$0")/../../../tests/lib.sh"
 REPO="$(cd "$(dirname "$0")/.." && pwd -P)"
 A="$REPO/bin/qa-mode.sh"
 export AGENT_WORKFLOW_STATE=$(mktemp -d); trap 'rm -rf "$AGENT_WORKFLOW_STATE"' EXIT

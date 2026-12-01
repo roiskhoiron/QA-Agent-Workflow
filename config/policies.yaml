@@ -1,5 +1,5 @@
 # Permission policies per role, deny by default. Derived from skills/_shared/rules.md ("Selalu diblokir",
-# "Selalu berhenti dan tanya", "Tim dan model") and the path patterns of hooks/qa-guard.sh.
+# "Selalu berhenti dan tanya", "Tim dan model") and the path patterns of adapters/claude-code/hooks/qa-guard.sh.
 # Commands are argv lists (no shell). Rules are checked in order; first match wins; no match = deny.
 # A trailing "**" matches any remaining arguments; other tokens use fnmatch.
 
@@ -14,7 +14,7 @@ mutating_commands:
 # Actions that always need a human, for every role (rules.md, "Selalu berhenti dan tanya" 1-2).
 approval_actions: [create_bug_ticket, return_ticket]
 
-# Paths a QA role may write: test automation + QA documents (hooks/qa-guard.sh DEFAULT_TEST_PATHS)
+# Paths a QA role may write: test automation + QA documents (adapters/claude-code/hooks/qa-guard.sh DEFAULT_TEST_PATHS)
 # plus the runtime work folder. Product code is never writable.
 path_sets:
   work: [".agent/work/*"]
