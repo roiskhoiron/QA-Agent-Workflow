@@ -1,0 +1,163 @@
+# Machine-readable index of the skill flows. It holds no instructions: each step names the role
+# (agents/<role>.md) and the skills (skills/<skill>/SKILL.md) whose text the runtime loads as the brief.
+# `agent validate-config` fails if this file drifts from the flow → skill-set map in skills/_shared/rules.md.
+#
+# {subject} = ticket code (KODE), release ticket code, or audit slug.
+# Work files live in .agent/work/ (the specs' ${TMPDIR:-/tmp}/qa/); final documents in docs/.
+# checks: output → rule set of bin/qa-check.py (validasi | report | report --final | bug | signoff);
+# outputs without a check only need to exist.
+
+# Skills the runtime replaces with configuration (config/runtime.yaml → platforms).
+replaced_by_config: [setup-board, setup-docs]
+
+flows:
+  validate-tiket:
+    external_inputs: [ticket]
+    steps:
+      - name: read
+        role: qa-validator
+        skills: [read-ticket]
+        inputs: [ticket]
+        outputs: [".agent/work/{subject}/tiket.md"]
+        next_role: qa-validator
+      - name: assess
+        role: qa-validator
+        skills: [check-testable, check-build, find-related]
+        inputs: [".agent/work/{subject}/tiket.md"]
+        outputs:
+          - ".agent/work/{subject}/validasi/ac.md"
+          - ".agent/work/{subject}/validasi/build.md"
+          - ".agent/work/{subject}/validasi/related.md"
+        next_role: qa-validator
+      - name: report
+        role: qa-validator
+        skills: [write-report, post-decision]
+        inputs:
+          - ".agent/work/{subject}/validasi/ac.md"
+          - ".agent/work/{subject}/validasi/build.md"
+          - ".agent/work/{subject}/validasi/related.md"
+        outputs: ["docs/tickets/{subject}/qa-validasi.md"]
+        checks: {"docs/tickets/{subject}/qa-validasi.md": validasi}
+
+  develop-tiket:
+    external_inputs: [ticket]
+    steps:
+      - name: gate
+        role: qa-spv
+        skills: [read-ticket, gate-validation, check-testable, check-build]
+        inputs: [ticket]
+        outputs: [".agent/work/{subject}/tiket.md", ".agent/work/{subject}/gerbang.md"]
+        next_role: qa-planner
+      - name: design
+        role: qa-planner
+        skills: [design-tests]
+        profiles: [blind]
+        inputs: [".agent/work/{subject}/gerbang.md"]
+        outputs: [".agent/work/{subject}/test-cases.md"]
+        next_role: qa-tester
+      - name: execute
+        role: qa-tester
+        skills: [prepare-data, run-flow, check-contract, run-automation, draft-bug, explore-edge]
+        profiles: [blind]
+        inputs: [".agent/work/{subject}/gerbang.md", ".agent/work/{subject}/test-cases.md"]
+        outputs: [".agent/work/{subject}/qa.md"]
+        checks: {".agent/work/{subject}/qa.md": report}
+        next_role: qa-reviewer
+      - name: review
+        role: qa-reviewer
+        skills: [review-code]
+        inputs: [".agent/work/{subject}/qa.md"]
+        outputs: [".agent/work/{subject}/review.md"]
+        next_role: qa-release
+      - name: report
+        role: qa-release
+        skills: [write-report, post-verdict]
+        inputs: [".agent/work/{subject}/qa.md", ".agent/work/{subject}/review.md"]
+        outputs: ["docs/tickets/{subject}/qa.md"]
+        checks: {"docs/tickets/{subject}/qa.md": report --final}
+
+  rilis-tiket:
+    external_inputs: [ticket]
+    steps:
+      - name: feedback
+        role: qa-spv
+        skills: [read-ticket, read-feedback]
+        inputs: [ticket]
+        outputs: [".agent/work/{subject}/feedback.md"]
+        next_role: qa-tester
+      - name: retest
+        role: qa-tester
+        skills: [check-build, prepare-data, retest-fix, explore-edge, draft-bug]
+        profiles: [blind]
+        inputs: [".agent/work/{subject}/feedback.md"]
+        outputs: [".agent/work/{subject}/qa.md"]
+        checks: {".agent/work/{subject}/qa.md": report}
+        next_role: qa-reviewer
+      - name: review
+        role: qa-reviewer
+        skills: [review-code]
+        inputs: [".agent/work/{subject}/qa.md"]
+        outputs: [".agent/work/{subject}/review.md"]
+        next_role: qa-release
+      - name: report
+        role: qa-release
+        skills: [write-report, post-verdict]
+        inputs: [".agent/work/{subject}/qa.md", ".agent/work/{subject}/review.md"]
+        outputs: ["docs/tickets/{subject}/qa.md"]
+        checks: {"docs/tickets/{subject}/qa.md": report --final}
+
+  branch-manager:
+    external_inputs: [ticket]
+    steps:
+      - name: plan
+        role: qa-spv
+        skills: [read-ticket, check-build]
+        inputs: [ticket]
+        outputs: [".agent/work/{subject}/rilis.md"]
+        next_role: qa-tester
+      - name: regression
+        role: qa-tester
+        skills: [run-regression, smoke-live]
+        inputs: [".agent/work/{subject}/rilis.md"]
+        outputs: [".agent/work/{subject}/regresi.md"]
+        next_role: qa-release
+      - name: signoff
+        role: qa-release
+        skills: [write-signoff, write-report]
+        inputs: [".agent/work/{subject}/rilis.md", ".agent/work/{subject}/regresi.md"]
+        outputs: ["docs/rilis/{subject}-qa.md"]
+        checks: {"docs/rilis/{subject}-qa.md": signoff}
+
+  audit-issue:
+    external_inputs: [complaint]
+    steps:
+      - name: split
+        role: qa-spv
+        skills: [split-questions]
+        profiles: [audit]
+        inputs: [complaint]
+        outputs: [".agent/work/audit/{subject}/pertanyaan.md"]
+        next_role: qa-auditor
+      - name: reproduce
+        role: qa-auditor
+        skills: [reproduce-issue]
+        profiles: [audit]
+        inputs: [".agent/work/audit/{subject}/pertanyaan.md"]
+        outputs: [".agent/work/audit/{subject}/temuan.md"]
+        next_role: qa-analis
+      - name: compare
+        role: qa-analis
+        skills: [compare-attachments]
+        profiles: [audit]
+        inputs: [".agent/work/audit/{subject}/pertanyaan.md", ".agent/work/audit/{subject}/temuan.md"]
+        outputs: [".agent/work/audit/{subject}/lampiran.md"]
+        next_role: qa-spv
+      - name: report
+        role: qa-spv
+        skills: [write-report]
+        profiles: [audit]
+        inputs:
+          - ".agent/work/audit/{subject}/pertanyaan.md"
+          - ".agent/work/audit/{subject}/temuan.md"
+          - ".agent/work/audit/{subject}/lampiran.md"
+        outputs: [".agent/work/audit/{subject}/laporan.md"]

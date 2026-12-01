@@ -1,0 +1,113 @@
+# Permission policies per role, deny by default. Derived from skills/_shared/rules.md ("Selalu diblokir",
+# "Selalu berhenti dan tanya", "Tim dan model") and the path patterns of hooks/qa-guard.sh.
+# Commands are argv lists (no shell). Rules are checked in order; first match wins; no match = deny.
+# A trailing "**" matches any remaining arguments; other tokens use fnmatch.
+
+# Commands that change state: denied under a read-only profile, approval-gated when the role requires it.
+mutating_commands:
+  - [git, add, "**"]
+  - [git, commit, "**"]
+  - [git, push, "**"]
+  - [git, worktree, add, "**"]
+  - [git, worktree, remove, "**"]
+
+# Actions that always need a human, for every role (rules.md, "Selalu berhenti dan tanya" 1-2).
+approval_actions: [create_bug_ticket, return_ticket]
+
+# Paths a QA role may write: test automation + QA documents (hooks/qa-guard.sh DEFAULT_TEST_PATHS)
+# plus the runtime work folder. Product code is never writable.
+path_sets:
+  work: [".agent/work/*"]
+  qa_docs: ["docs/tickets/*", "docs/qa/*", "docs/rilis/*"]
+  test_code: [".maestro/*", "*/.maestro/*", "maestro/*", "e2e/*", "*/e2e/*", "tests/*", "*/tests/*", "test/*",
+              "*/test/*", "*/__tests__/*", "__tests__/*", "*.spec.*", "*.test.*", "*_test.*", "*Test.kt",
+              "*Test.java", "*Tests.swift", "*UITests/*", "*/androidTest/*", "playwright/*", "*/playwright/*",
+              "playwright.config.*", "*/playwright.config.*", "cypress/*", "*/cypress/*", "qa/*", "pact/*",
+              "pacts/*", "*/pacts/*", "contract-tests/*", "schemathesis/*"]
+
+command_sets:
+  read_git:
+    - [allow, [git, status, "**"]]
+    - [allow, [git, log, "**"]]
+    - [allow, [git, show, "**"]]
+    - [allow, [git, diff, "**"]]
+    - [allow, [git, ls-files, "**"]]
+    - [allow, [git, grep, "**"]]
+    - [allow, [git, rev-parse, "**"]]
+    - [allow, [git, fetch, "**"]]
+  qa_check:
+    - [allow, [qa-check, "**"]]
+  test_tools:
+    - [allow, [maestro, "**"]]
+    - [allow, [npx, playwright, test, "**"]]
+    - [allow, [schemathesis, run, "**"]]
+    - [allow, [curl, "**"]]
+  qa_branch:
+    - [allow, [git, add, "**"]]
+    - [allow, [git, commit, "**"]]
+    - [allow, [git, push, origin, "qa/*"]]
+    - [deny, [git, push, "**"]]
+
+roles:
+  qa-validator:
+    tools: [read_file, list_dir, search_text, write_file, run_command, ticket_read, ticket_update]
+    write: [work, qa_docs]
+    commands: [read_git, qa_check, test_tools]
+  qa-spv:
+    tools: [read_file, list_dir, search_text, write_file, run_command, ticket_read]
+    write: [work, qa_docs]
+    commands: [read_git, qa_check]
+  qa-planner:
+    tools: [read_file, list_dir, search_text, write_file, ticket_read]
+    write: [work]
+  qa-tester:
+    tools: [read_file, list_dir, search_text, write_file, run_command, ticket_read]
+    write: [work, test_code]
+    commands: [read_git, qa_check, test_tools]
+  qa-reviewer:
+    tools: [read_file, list_dir, search_text, write_file, run_command]
+    write: [work]
+    commands: [qa_check]
+  qa-release:
+    tools: [read_file, list_dir, search_text, write_file, run_command, ticket_read, ticket_update]
+    write: [work, qa_docs, test_code]
+    commands: [read_git, qa_check, qa_branch]
+  qa-pdm:
+    tools: [read_file, list_dir, search_text, write_file, ticket_read]
+    write: [work]
+  qa-contract-runner:
+    tools: [read_file, list_dir, search_text, write_file, run_command, ticket_read]
+    write: [work]
+    commands: [read_git, test_tools]
+  qa-pjm:
+    tools: [read_file, list_dir, search_text, write_file, run_command, ticket_read]
+    write: [work]
+    commands: [read_git]
+  qa-auditor:
+    tools: [read_file, list_dir, search_text, write_file, run_command, ticket_read]
+    write: [work]
+    commands: [read_git, test_tools]
+  qa-analis:
+    tools: [read_file, list_dir, search_text, write_file, ticket_read]
+    write: [work]
+
+profiles:
+  # mode buta: no command that prints patch content; file names and stats stay allowed
+  blind:
+    commands:
+      - [allow, [git, diff, --name-only, "**"]]
+      - [allow, [git, diff, --name-status, "**"]]
+      - [allow, [git, diff, --stat, "**"]]
+      - [deny, [git, diff, "**"]]
+      - [allow, [git, show, --stat, "**"]]
+      - [allow, [git, show, --name-only, "**"]]
+      - [allow, [git, show, "*:*"]]
+      - [deny, [git, show, "**"]]
+      - [allow, [git, log, --oneline, "**"]]
+      - [allow, [git, log, --stat, "**"]]
+      - [allow, [git, log, --name-only, "**"]]
+      - [deny, [git, log, "**"]]
+  # mode audit: read-only for the repository; findings only in the audit work folder
+  audit:
+    read_only: true
+    write: [".agent/work/audit/*"]

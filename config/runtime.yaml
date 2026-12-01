@@ -1,0 +1,43 @@
+# Runtime configuration. Swapping the model provider = change `model` here + one adapter.
+model:
+  provider: anthropic            # anthropic | scripted (no network; used by evals)
+  name: claude-opus-5-5
+  effort: high                   # output_config.effort
+  max_output_tokens: 16000       # per model turn (non-streaming)
+  timeout_seconds: 600
+  max_retries: 3                 # SDK retries transient errors only (429, 5xx, connection) with backoff
+  refusal_fallbacks: default     # server-side fallback on a classifier refusal; "none" to disable
+  api_key_env: ANTHROPIC_API_KEY # secrets come from the environment only
+  price_per_mtok: {input: 4.00, output: 20.00}  # for cost estimates in logs
+
+run:
+  dry_run: true                  # writes are staged under .agent/staged/, not applied
+  max_steps: 40                  # model turns per role step
+  max_input_tokens: 2000000      # token budget per run
+  max_output_tokens: 200000
+  context_tokens: 200000         # trim old tool results above 80% of this
+  retry_limit: 2                 # retries per flow step before escalating to a human gate
+  max_denials_in_a_row: 3
+
+tools:
+  max_output_chars: 20000        # longer tool output is truncated, and the model is told
+  command_timeout_seconds: 300
+  command_aliases:
+    qa-check: [python3, "{spec_root}/bin/qa-check.py"]
+  env_passthrough: [PATH, HOME, LANG, LC_ALL, TMPDIR, JAVA_HOME, ANDROID_HOME, "QA_*"]
+  read_deny: [".env", ".env.*", "*.pem", "*.key", "qa.local.properties", "local.properties",
+              ".agent/runs/*", ".agent/gates/*", ".agent/epics/*", ".git/*"]
+
+network:
+  # Hosts commands may name in URLs (curl, schemathesis --base-url, ...). The model provider host is
+  # used by the adapter itself. Add your dev/staging hosts per project.
+  allowed_hosts: [localhost, 127.0.0.1]
+
+platforms:
+  ticket: local                  # .agent/tickets/<KODE>.json; no real platform API in 1.0
+  docs: local                    # documents stay in the workspace (docs/...)
+
+secrets:
+  # values of these environment variables are redacted from tool output, logs, and events
+  env_patterns: ["ANTHROPIC_API_KEY", "*TOKEN*", "*SECRET*", "*PASSWORD*", "*_KEY"]
+  value_patterns: ["sk-ant-[A-Za-z0-9_-]{8,}"]
