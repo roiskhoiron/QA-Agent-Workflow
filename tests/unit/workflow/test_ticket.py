@@ -99,3 +99,70 @@ def test_ticket_id_is_validated() -> None:
     for bad in ("", "a b", "../x", "x/y"):
         with pytest.raises(ValueError):
             TicketId(bad)
+
+
+# ---------- flow progress ----------
+from agent.workflow.domain.ticket import FlowState  # noqa: E402
+
+
+def state_of(t: Ticket) -> FlowState:
+    assert t.progress is not None
+    return t.progress.state
+
+
+def test_flow_progress_advances_and_finishes() -> None:
+    t = ticket()
+    t.begin_flow("develop-tiket", 2)
+    t.attempt_started("r1")
+    t.step_passed()
+    assert t.progress is not None and t.progress.step_index == 1 and t.progress.attempts == 0
+    t.attempt_started("r2")
+    t.step_failed("qa.md invalid")
+    t.attempt_started("r3")
+    assert t.progress.attempts == 2 and t.progress.current_run == "r3" and t.progress.note == "qa.md invalid"
+    t.step_passed()
+    assert t.progress.state is FlowState.DONE and t.progress.run_ids == ("r1", "r2", "r3")
+
+
+def test_one_running_flow_at_a_time() -> None:
+    t = ticket()
+    t.begin_flow("develop-tiket", 2)
+    with pytest.raises(TicketError):
+        t.begin_flow("rilis-tiket", 2)
+    with pytest.raises(TicketError):
+        Ticket(T1).begin_flow("x", 0)
+
+
+def test_flow_cannot_start_on_done_or_returned_ticket() -> None:
+    t = ticket()
+    t.return_to_progress("rina")
+    with pytest.raises(TicketError):
+        t.begin_flow("develop-tiket", 1)
+
+
+def test_pause_opens_a_gate_and_blocks_done_until_resumed() -> None:
+    t = ticket()
+    t.begin_flow("develop-tiket", 2)
+    t.attempt_started("r1")
+    t.pause_flow("g1")
+    assert t.progress is not None and t.progress.state is FlowState.PAUSED
+    with pytest.raises(TicketError):
+        t.attempt_started("r2")
+    with pytest.raises(TicketError):
+        t.mark_done("rina")
+    with pytest.raises(TicketError):
+        t.resume_flow("other")
+    t.resume_flow("g1", reset_attempts=True)
+    assert state_of(t) is FlowState.RUNNING and t.progress.attempts == 0 and not t.pending_gates
+
+
+def test_rejected_escalation_stops_the_flow() -> None:
+    t = ticket()
+    t.begin_flow("develop-tiket", 2)
+    t.attempt_started("r1")
+    t.pause_flow("g1")
+    t.stop_flow("g1", "rejected by rina")
+    assert t.progress is not None and t.progress.state is FlowState.STOPPED
+    with pytest.raises(TicketError):
+        t.step_passed()
+    t.begin_flow("develop-tiket", 2)  # a new flow may start after a stop

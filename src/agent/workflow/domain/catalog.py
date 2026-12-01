@@ -46,11 +46,18 @@ class FlowStep:
     inputs: tuple[str, ...] = ()
     outputs: tuple[str, ...] = ()
     next_role: str = ""
-    gate_on_failure: bool = True  # after the retry limit, escalate to a human gate
+    profiles: tuple[str, ...] = ()  # policy profiles for this step, e.g. ("blind",) or ("audit",)
+    checks: tuple[tuple[str, str], ...] = ()  # (output, check kind) for the handoff validator
 
     def __post_init__(self) -> None:
         if not self.skills:
             raise ValueError(f"step {self.name} runs no skill")
+        unknown = [o for o, _ in self.checks if o not in self.outputs]
+        if unknown:
+            raise ValueError(f"step {self.name} checks outputs it does not produce: {unknown}")
+
+    def check_for(self, output: str) -> str:
+        return dict(self.checks).get(output, "exists")
 
 
 @dataclass(frozen=True)

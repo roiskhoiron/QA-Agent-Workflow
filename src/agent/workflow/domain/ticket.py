@@ -11,7 +11,7 @@ An Epic groups tickets tested together (one build/batch, or one release ticket);
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
 from agent.shared.ids import TicketId
@@ -34,6 +34,31 @@ class TicketError(Exception):
     pass
 
 
+class FlowState(StrEnum):
+    RUNNING = "running"
+    PAUSED = "paused"  # a gate is pending
+    DONE = "done"
+    STOPPED = "stopped"  # a human rejected the escalation
+
+
+@dataclass(frozen=True)
+class FlowProgress:
+    """Where a ticket is in its current flow. Owned by the Ticket."""
+
+    flow: str
+    total_steps: int
+    step_index: int = 0
+    attempts: int = 0  # attempts at the current step
+    run_ids: tuple[str, ...] = ()
+    state: FlowState = FlowState.RUNNING
+    gate_id: str = ""
+    note: str = ""
+
+    @property
+    def current_run(self) -> str:
+        return self.run_ids[-1] if self.run_ids else ""
+
+
 AGENT_PREFIX = "qa-"
 
 
@@ -49,6 +74,58 @@ class Ticket:
     status: TicketStatus = TicketStatus.READY_TO_REVIEW
     recommendation: Recommendation | None = None
     pending_gates: set[str] = field(default_factory=set)
+    progress: FlowProgress | None = None
+
+    # ---------- flow progress ----------
+    def begin_flow(self, flow: str, total_steps: int) -> None:
+        if self.status in (TicketStatus.DONE, TicketStatus.IN_PROGRESS):
+            raise TicketError(f"{self.ticket_id} is {self.status.value}; QA flows start from Ready To Review")
+        if self.progress and self.progress.state in (FlowState.RUNNING, FlowState.PAUSED):
+            raise TicketError(f"{self.ticket_id} is still in flow {self.progress.flow}")
+        if total_steps <= 0:
+            raise TicketError("a flow needs steps")
+        self.progress = FlowProgress(flow, total_steps)
+
+    def attempt_started(self, run_id: str) -> None:
+        p = self._running_progress()
+        self.progress = replace(p, attempts=p.attempts + 1, run_ids=(*p.run_ids, run_id))
+
+    def step_passed(self) -> None:
+        p = self._running_progress()
+        nxt = p.step_index + 1
+        state = FlowState.DONE if nxt >= p.total_steps else FlowState.RUNNING
+        self.progress = replace(p, step_index=nxt, attempts=0, state=state, note="")
+
+    def step_failed(self, note: str) -> None:
+        self.progress = replace(self._running_progress(), note=note)
+
+    def pause_flow(self, gate_id: str) -> None:
+        p = self._running_progress()
+        self.open_gate(gate_id)
+        self.progress = replace(p, state=FlowState.PAUSED, gate_id=gate_id)
+
+    def resume_flow(self, gate_id: str, *, reset_attempts: bool = False) -> None:
+        p = self.progress
+        if p is None or p.state is not FlowState.PAUSED or p.gate_id != gate_id:
+            raise TicketError(f"{self.ticket_id} is not paused on gate {gate_id}")
+        self.close_gate(gate_id)
+        self.progress = replace(
+            p, state=FlowState.RUNNING, gate_id="", attempts=0 if reset_attempts else p.attempts
+        )
+
+    def stop_flow(self, gate_id: str, note: str) -> None:
+        p = self.progress
+        if p is None or p.state is not FlowState.PAUSED or p.gate_id != gate_id:
+            raise TicketError(f"{self.ticket_id} is not paused on gate {gate_id}")
+        self.close_gate(gate_id)
+        self.progress = replace(p, state=FlowState.STOPPED, gate_id="", note=note)
+
+    def _running_progress(self) -> FlowProgress:
+        if self.progress is None or self.progress.state is not FlowState.RUNNING:
+            raise TicketError(f"{self.ticket_id} has no running flow")
+        return self.progress
+
+    # ---------- status ----------
 
     def start_testing(self) -> None:
         if self.status not in (TicketStatus.READY_TO_REVIEW, TicketStatus.IN_TESTING):

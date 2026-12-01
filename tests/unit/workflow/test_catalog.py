@@ -82,3 +82,10 @@ def test_handoff_lifecycle() -> None:
     assert bad.status is HandoffStatus.INVALID and not bad.usable
     good = p.validated(())
     assert good.usable and good.next_role == "qa-reviewer"
+
+
+def test_step_checks_must_name_its_outputs() -> None:
+    s = FlowStep("execute", "qa-tester", ("run-flow",), outputs=("qa.md",), checks=(("qa.md", "report"),))
+    assert s.check_for("qa.md") == "report" and s.check_for("other.md") == "exists"
+    with pytest.raises(ValueError):
+        FlowStep("x", "qa-tester", ("run-flow",), outputs=("a.md",), checks=(("b.md", "report"),))

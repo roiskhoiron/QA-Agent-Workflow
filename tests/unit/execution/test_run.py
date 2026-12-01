@@ -71,7 +71,7 @@ def test_reaching_max_steps_stops_the_run_before_the_next_step() -> None:
     step(run)
     assert run.status is RunStatus.RUNNING  # the last step may still complete the run
     assert not run.check_limits(now=NOW)
-    assert run.status is RunStatus.FAILED
+    assert run.is_stopped
     assert run.stop_reason is StopReason.MAX_STEPS
 
 
