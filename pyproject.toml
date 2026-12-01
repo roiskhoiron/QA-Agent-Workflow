@@ -75,3 +75,15 @@ name = "Provider SDK only in integration.infrastructure"
 type = "forbidden"
 source_modules = ["agent.workflow", "agent.execution", "agent.governance", "agent.shared", "agent.interfaces", "agent.integration.application"]
 forbidden_modules = ["anthropic"]
+
+[[tool.importlinter.contracts]]
+name = "Integration adapters use only the port types of the context they serve (execution), no other domain"
+type = "forbidden"
+source_modules = ["agent.integration"]
+forbidden_modules = ["agent.workflow.domain", "agent.governance.domain", "agent.interfaces"]
+
+[[tool.importlinter.contracts]]
+name = "No agent framework or harness in the runtime"
+type = "forbidden"
+source_modules = ["agent"]
+forbidden_modules = ["claude_agent_sdk", "langchain", "langgraph", "llama_index", "autogen", "crewai"]
