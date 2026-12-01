@@ -82,6 +82,7 @@ class ToolRequest:
     path: str | None = None  # for file tools
     argv: tuple[str, ...] = ()  # for run_command
     mutating: bool = False  # run_command whose rule is a write, or any write tool
+    action: str = ""  # e.g. "create_bug_ticket", "return_ticket" for ticket_update
 
 
 @dataclass(frozen=True)
@@ -102,6 +103,7 @@ class PermissionPolicy:
     command_rules: tuple[CommandRule, ...] = ()  # first match wins; no match = deny
     write_requires_approval: bool = False
     mutating_commands: tuple[CommandRule, ...] = ()  # allowed commands that change state
+    approval_actions: frozenset[str] = frozenset()  # actions that always need a human, for any role
 
     def decide(self, request: ToolRequest, profiles: tuple[Profile, ...] = ()) -> Decision:
         if request.tool not in self.allowed_tools:
@@ -130,6 +132,8 @@ class PermissionPolicy:
                 narrowed = p.write_scope is not None and p.write_scope.allows(request.path)
                 if (p.read_only or p.write_scope is not None) and not narrowed:
                     return Decision(Verdict.DENY, f"write to {request.path} denied by profile {p.name}")
+        if request.action and request.action in self.approval_actions:
+            return Decision(Verdict.REQUIRE_APPROVAL, f"{request.action} always needs a human approval")
         if self.write_requires_approval:
             return Decision(Verdict.REQUIRE_APPROVAL, f"{request.tool} needs a human approval")
         return Decision(Verdict.ALLOW, "write inside the path scope")

@@ -139,6 +139,17 @@ def test_profile_write_scope_only_narrows() -> None:
     )
 
 
+def test_some_actions_always_need_a_human() -> None:
+    p = make_policy(
+        allowed_tools=frozenset({"ticket_update"}),
+        approval_actions=frozenset({"create_bug_ticket", "return_ticket"}),
+    )
+    assert decide(p, ToolRequest("ticket_update", action="comment")) is Verdict.ALLOW
+    assert decide(p, ToolRequest("ticket_update", action="create_bug_ticket")) is Verdict.REQUIRE_APPROVAL
+    assert decide(p, ToolRequest("ticket_update", action="return_ticket")) is Verdict.REQUIRE_APPROVAL
+    assert decide(p, ToolRequest("ticket_update", action="return_ticket"), AUDIT) is Verdict.DENY
+
+
 def test_policy_is_immutable() -> None:
     p = make_policy()
     with pytest.raises(AttributeError):
