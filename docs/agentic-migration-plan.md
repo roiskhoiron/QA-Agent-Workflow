@@ -7,8 +7,8 @@ Progress log (update before stopping, so work can resume):
 | Phase | Status | Commit(s) |
 |---|---|---|
 | 0 Audit, language, plan | done; Q1 answered (QA-Agent-Workflow), Q2–Q7 proceed with the proposals in §7 | `7b930ae`, `c8933fe` |
-| 1 Domain model | done | `b23108b` tooling, `96785b0` execution, `dad1fbf`+`bb92b6f` governance, workflow commit after `bb92b6f` |
-| 2 Application layer | not started | |
+| 1 Domain model | done | `b23108b` tooling, `96785b0` execution, `dad1fbf`+`bb92b6f` governance, `cd198e9` workflow |
+| 2 Application layer | done | `911ea81`…the workflow orchestration commit (see `git log`) |
 | 3 Infrastructure | not started | |
 | 4 Interface, observability, evals | not started | |
 | 5 Docs, release | not started | |
@@ -98,6 +98,10 @@ Phase 2 — ports; agent loop + context trimming; gate pause/resume use cases; f
 Phase 3 — spec loader + `config/*.yaml` + validation; file event-log repositories; tools with schema validation and truncation; local ticket/docs adapters; Anthropic adapter; secret redaction + network allowlist.
 Phase 4 — CLI; JSON-lines observability + summary; evals; CI.
 Phase 5 — move harness files to `adapters/claude-code/`; `docs/runtime.md`, `docs/known-gaps.md`, README, CHANGELOG; acceptance check; release.
+
+Notes recorded during Phase 2:
+- Commit `aa22303` (governance services) includes a test that imports helpers added in the next commit `5dad784`; the suite passes from `5dad784` on. History is not rewritten.
+- Design changes found while building the loop: profiles narrow the write scope (`911ea81`); limits are checked before each model call and the brief lives in `RunStarted` (`08178cf`); `ticket_update` actions `create_bug_ticket`/`return_ticket` always need a human (`aa22303`).
 
 ## 5. Assumptions
 
