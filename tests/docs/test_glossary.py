@@ -1,20 +1,13 @@
-"""Acceptance criterion 9: every code name in docs/glossary.md exists in src/agent (and vice versa for
-the core domain classes). Reads files, so it lives outside the no-I/O fixture via an explicit opt-out."""
+"""Acceptance criterion 9: every code name in docs/glossary.md exists in src/agent, and every domain class
+is listed in the glossary. Reads files, so it lives outside tests/unit (where I/O is blocked)."""
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
 
-import pytest
-
 REPO = Path(__file__).resolve().parents[2]
 DOMAIN_CLASSES = re.compile(r"^class ([A-Z][A-Za-z]+)\b", re.M)
-
-
-@pytest.fixture(autouse=True)
-def _no_io() -> None:  # overrides the conftest fixture: this test reads docs and sources
-    return None
 
 
 def code_names(glossary: str) -> set[str]:

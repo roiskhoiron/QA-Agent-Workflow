@@ -21,7 +21,7 @@ agent = "agent.interfaces.cli.main:main"
 where = ["src"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests/unit", "tests/application", "tests/infrastructure", "tests/interfaces"]
+testpaths = ["tests/unit", "tests/application", "tests/infrastructure", "tests/interfaces", "tests/docs"]
 addopts = "-q"
 
 [tool.ruff]
