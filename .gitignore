@@ -2,3 +2,18 @@
 .DS_Store
 .private-denylist
 xcuserdata/
+
+# runtime: state, logs, secrets, Python caches
+.agent/
+.env
+.env.*
+*.log
+.venv/
+__pycache__/
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.import_linter_cache/
+build/
+dist/

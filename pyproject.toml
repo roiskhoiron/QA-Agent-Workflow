@@ -1,0 +1,74 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qa-agent-runtime"
+version = "0.1.0"
+description = "Owned agentic runtime for the QA agent workflow specs (DDD, config-driven roles)"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+# PyYAML: config files; jsonschema: tool input validation; anthropic: provider adapter only
+runtime = ["PyYAML>=6", "jsonschema>=4", "anthropic>=0.40"]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10", "import-linter>=2", "types-PyYAML", "types-jsonschema"]
+
+[project.scripts]
+agent = "agent.interfaces.cli.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/unit"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+mypy_path = "src"
+packages = ["agent"]
+
+[tool.importlinter]
+root_package = "agent"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Layers inside each bounded context"
+type = "layers"
+containers = ["agent.workflow", "agent.execution", "agent.governance", "agent.integration"]
+layers = ["infrastructure", "application", "(domain)"]
+exhaustive = false
+
+[[tool.importlinter.contracts]]
+name = "Domain layers import no other layer, no interfaces, no I/O libraries"
+type = "forbidden"
+source_modules = ["agent.workflow.domain", "agent.execution.domain", "agent.governance.domain", "agent.shared"]
+forbidden_modules = [
+  "agent.interfaces",
+  "agent.workflow.application", "agent.workflow.infrastructure",
+  "agent.execution.application", "agent.execution.infrastructure",
+  "agent.governance.application", "agent.governance.infrastructure",
+  "agent.integration",
+  "anthropic", "yaml", "jsonschema", "subprocess", "socket", "urllib", "http", "pathlib", "os",
+]
+
+[[tool.importlinter.contracts]]
+name = "Bounded context domains are independent"
+type = "independence"
+modules = ["agent.workflow.domain", "agent.execution.domain", "agent.governance.domain"]
+
+[[tool.importlinter.contracts]]
+name = "Provider SDK only in integration.infrastructure"
+type = "forbidden"
+source_modules = ["agent.workflow", "agent.execution", "agent.governance", "agent.shared", "agent.interfaces", "agent.integration.application"]
+forbidden_modules = ["anthropic"]
