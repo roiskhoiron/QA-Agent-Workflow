@@ -41,6 +41,7 @@ BLIND = Profile(
     ),
 )
 AUDIT = Profile("audit", read_only=True)
+AUDIT_WORK = Profile("audit", read_only=True, write_scope=PathScope((".agent/work/audit/*",)))
 
 
 def decide(policy: PermissionPolicy, req: ToolRequest, *profiles: Profile) -> Verdict:
@@ -120,6 +121,22 @@ def test_audit_profile_is_read_only() -> None:
     )
     assert decide(p, ToolRequest("read_file", path="e2e/a.spec.ts"), AUDIT) is Verdict.ALLOW
     assert decide(p, ToolRequest("run_command", argv=("maestro", "test", "f.yaml")), AUDIT) is Verdict.ALLOW
+
+
+def test_profile_write_scope_only_narrows() -> None:
+    p = make_policy(write_scope=PathScope(("docs/tickets/*", ".agent/work/*")))
+    assert (
+        decide(p, ToolRequest("write_file", path=".agent/work/audit/s/temuan.md"), AUDIT_WORK)
+        is Verdict.ALLOW
+    )
+    assert decide(p, ToolRequest("write_file", path="docs/tickets/PROJ-1/qa.md"), AUDIT_WORK) is Verdict.DENY
+    outside_role = Profile("x", write_scope=PathScope(("src/*",)))
+    assert decide(p, ToolRequest("write_file", path="src/Main.kt"), outside_role) is Verdict.DENY
+    with_ticket = make_policy(allowed_tools=frozenset({"ticket_update"}))
+    assert decide(with_ticket, ToolRequest("ticket_update")) is Verdict.ALLOW
+    assert with_ticket.decide(ToolRequest("ticket_update"), (AUDIT_WORK,)).reason.endswith(
+        "read-only profile (audit)"
+    )
 
 
 def test_policy_is_immutable() -> None:

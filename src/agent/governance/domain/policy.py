@@ -90,7 +90,8 @@ class Profile:
 
     name: str
     command_rules: tuple[CommandRule, ...] = ()  # checked before the role's rules
-    read_only: bool = False
+    read_only: bool = False  # no repository writes and no state-changing commands
+    write_scope: PathScope | None = None  # when set, writes must ALSO match it (e.g. the audit work folder)
 
 
 @dataclass(frozen=True)
@@ -118,13 +119,17 @@ class PermissionPolicy:
         return any(r.matches(argv) for r in self.mutating_commands)
 
     def _decide_write(self, request: ToolRequest, read_only: bool, profiles: tuple[Profile, ...]) -> Decision:
-        if read_only:
-            names = ", ".join(p.name for p in profiles if p.read_only)
-            return Decision(Verdict.DENY, f"{request.tool} denied: read-only profile ({names})")
-        if request.tool == "write_file" and (
-            request.path is None or not self.write_scope.allows(request.path)
-        ):
-            return Decision(Verdict.DENY, f"write outside the role's path scope: {request.path}")
+        if request.tool != "write_file":
+            if read_only:
+                names = ", ".join(p.name for p in profiles if p.read_only)
+                return Decision(Verdict.DENY, f"{request.tool} denied: read-only profile ({names})")
+        else:
+            if request.path is None or not self.write_scope.allows(request.path):
+                return Decision(Verdict.DENY, f"write outside the role's path scope: {request.path}")
+            for p in profiles:
+                narrowed = p.write_scope is not None and p.write_scope.allows(request.path)
+                if (p.read_only or p.write_scope is not None) and not narrowed:
+                    return Decision(Verdict.DENY, f"write to {request.path} denied by profile {p.name}")
         if self.write_requires_approval:
             return Decision(Verdict.REQUIRE_APPROVAL, f"{request.tool} needs a human approval")
         return Decision(Verdict.ALLOW, "write inside the path scope")
