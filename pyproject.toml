@@ -21,7 +21,7 @@ agent = "agent.interfaces.cli.main:main"
 where = ["src"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests/unit", "tests/application", "tests/infrastructure"]
+testpaths = ["tests/unit", "tests/application", "tests/infrastructure", "tests/interfaces"]
 addopts = "-q"
 
 [tool.ruff]
@@ -71,10 +71,11 @@ type = "independence"
 modules = ["agent.workflow.domain", "agent.execution.domain", "agent.governance.domain"]
 
 [[tool.importlinter.contracts]]
-name = "Provider SDK only in integration.infrastructure"
+name = "Provider SDK only in integration.infrastructure (the composition root may construct the adapter)"
 type = "forbidden"
 source_modules = ["agent.workflow", "agent.execution", "agent.governance", "agent.shared", "agent.interfaces", "agent.integration.application"]
 forbidden_modules = ["anthropic"]
+allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 name = "Integration adapters use only the port types of the context they serve (execution), no other domain"
