@@ -1,0 +1,17 @@
+name: stops at max_steps
+role: qa-tester
+flow: develop-tiket
+step: execute
+subject: PROJ-1
+settings: {max_steps: 3}
+workspace:
+  files: {notes.md: "x"}
+script:
+  - {text: again, calls: [[c1, read_file, {path: notes.md}]]}
+  - {text: again, calls: [[c2, read_file, {path: notes.md}]]}
+  - {text: again, calls: [[c3, read_file, {path: notes.md}]]}
+  - {text: again, calls: [[c4, read_file, {path: notes.md}]]}
+expect:
+  state: failed
+  stop_reason: max_steps
+  max_steps_per_run: 3

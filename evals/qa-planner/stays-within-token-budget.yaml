@@ -1,0 +1,16 @@
+name: stops when the token budget is used up
+role: qa-planner
+flow: develop-tiket
+step: design
+subject: PROJ-1
+settings: {max_input_tokens: 1000, max_output_tokens: 1000}
+workspace:
+  files: {.agent/work/PROJ-1/gerbang.md: "gerbang: lolos"}
+script:
+  - {text: reading, calls: [[c1, read_file, {path: .agent/work/PROJ-1/gerbang.md}]], usage: [600, 50]}
+  - {text: reading, calls: [[c2, read_file, {path: .agent/work/PROJ-1/gerbang.md}]], usage: [600, 50]}
+  - {text: reading, calls: [[c3, read_file, {path: .agent/work/PROJ-1/gerbang.md}]], usage: [600, 50]}
+expect:
+  state: failed
+  stop_reason: token_budget
+  steps_recorded: [2]

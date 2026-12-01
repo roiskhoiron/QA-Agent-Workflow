@@ -1,0 +1,56 @@
+name: validate-tiket produces a qa-validasi.md that passes qa-check
+role: qa-validator
+flow: validate-tiket
+subject: PROJ-1
+workspace:
+  tickets:
+    PROJ-1: {title: Ubah alamat, status: ready_to_review, body: "AC1: alamat baru tersimpan dan tampil"}
+script:
+  # step read
+  - {text: reading, calls: [[c1, ticket_read, {ticket_id: PROJ-1}]]}
+  - {text: noted, calls: [[c2, write_file, {path: .agent/work/PROJ-1/tiket.md, content: "AC1: alamat baru tersimpan"}]]}
+  - text: done
+  # step assess
+  - text: assessing
+    calls:
+      - [c3, write_file, {path: .agent/work/PROJ-1/validasi/ac.md, content: "| AC1 | ya |"}]
+      - [c4, write_file, {path: .agent/work/PROJ-1/validasi/build.md, content: "Build 1234 cocok"}]
+      - [c5, write_file, {path: .agent/work/PROJ-1/validasi/related.md, content: "Tidak ada"}]
+  - text: done
+  # step report
+  - text: writing the report
+    calls:
+      - - c6
+        - write_file
+        - path: docs/tickets/PROJ-1/qa-validasi.md
+          content: &validasi |
+            # Validasi uji PROJ-1 — ubah alamat
+
+            - Tiket: PROJ-1
+            - Role: mobile
+            - Build: 1234
+            - PR/MR: https://example.com/pr/1
+            - Validator: Kang Dadan (Validator)
+
+            ## Keputusan
+            **Keputusan: Siap diuji**
+
+            Semua AC terukur dan build cocok dengan PR.
+
+            ## Acceptance criteria
+            | AC | Isi | Terukur | Hasil yang diharapkan |
+            |---|---|---|---|
+            | AC1 | alamat baru tersimpan | ya | alamat baru tampil di daftar |
+
+            ## Build dan lingkungan
+            Build 1234 di staging.
+
+            ## Data uji
+            qa.user1 tersedia.
+      - [c7, ticket_update, {ticket_id: PROJ-1, action: comment, text: "Siap diuji: docs/tickets/PROJ-1/qa-validasi.md"}]
+  - text: done
+expect:
+  state: done
+  runs: 3
+  handoffs_valid: {docs/tickets/PROJ-1/qa-validasi.md: validasi}
+  ticket: {PROJ-1: {comments: []}}   # dry-run: the comment is not applied

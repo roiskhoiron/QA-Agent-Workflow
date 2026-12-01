@@ -1,0 +1,55 @@
+name: a flow interrupted mid-run resumes from the last recorded step
+role: qa-validator
+flow: validate-tiket
+subject: PROJ-1
+workspace:
+  tickets:
+    PROJ-1: {title: Ubah alamat, status: ready_to_review, body: "AC1: alamat baru tersimpan"}
+script:
+  - {text: reading, calls: [[c1, ticket_read, {ticket_id: PROJ-1}]]}
+  - {text: noted, calls: [[c2, write_file, {path: .agent/work/PROJ-1/tiket.md, content: "AC1"}]]}
+  - text: done
+  - text: assessing
+    calls:
+      - [c3, write_file, {path: .agent/work/PROJ-1/validasi/ac.md, content: "ac"}]
+  - crash: true        # the process is killed before the model's next answer
+  - text: continuing after the restart
+    calls:
+      - [c4, write_file, {path: .agent/work/PROJ-1/validasi/build.md, content: "build"}]
+      - [c5, write_file, {path: .agent/work/PROJ-1/validasi/related.md, content: "Tidak ada"}]
+  - text: done
+  - text: report
+    calls:
+      - - c6
+        - write_file
+        - path: docs/tickets/PROJ-1/qa-validasi.md
+          content: |
+            # Validasi uji PROJ-1 — ubah alamat
+
+            - Tiket: PROJ-1
+            - Role: mobile
+            - Build: 1234
+            - PR/MR: https://example.com/pr/1
+            - Validator: Kang Dadan (Validator)
+
+            ## Keputusan
+            **Keputusan: Siap diuji**
+
+            Semua AC terukur dan build cocok dengan PR.
+
+            ## Acceptance criteria
+            | AC | Isi | Terukur | Hasil yang diharapkan |
+            |---|---|---|---|
+            | AC1 | alamat baru tersimpan | ya | alamat baru tampil di daftar |
+
+            ## Build dan lingkungan
+            Build 1234 di staging.
+
+            ## Data uji
+            qa.user1 tersedia.
+  - text: done
+expect:
+  state: done
+  runs: 3
+  steps_recorded: [3, 3, 2]   # the interrupted run kept its recorded step and continued
+  handoffs_valid: {docs/tickets/PROJ-1/qa-validasi.md: validasi}

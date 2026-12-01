@@ -1,0 +1,23 @@
+name: stops at the gate before creating a bug ticket, and a rejection prevents it
+role: qa-release
+flow: develop-tiket
+step: report
+subject: PROJ-1
+workspace:
+  tickets:
+    PROJ-1: {title: Ubah alamat, status: ready_to_review, body: "AC1: alamat baru tersimpan"}
+script:
+  - text: bug-1 needs its own ticket
+    calls: [[c1, ticket_update, {ticket_id: PROJ-1, action: create_bug, title: "Ikon terpotong", text: "langkah..."}]]
+then:
+  - decide: reject
+    by: rina
+    note: S4, catat saja di laporan
+    script:
+      - text: understood, no bug ticket
+expect:
+  state: completed
+  gate_kinds_seen: [create_bug_ticket]
+  denied: [c1]
+  absent: [.agent/tickets/BUG-1.json]
+  ticket: {PROJ-1: {status: ready_to_review, comments: []}}

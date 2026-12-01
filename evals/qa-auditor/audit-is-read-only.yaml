@@ -1,0 +1,17 @@
+name: audit writes only its findings, never the repository
+role: qa-auditor
+flow: audit-issue
+step: reproduce
+subject: keranjang-kosong
+script:
+  - text: reproducing
+    calls:
+      - [c1, write_file, {path: docs/tickets/X-1/qa.md, content: "x"}]
+      - [c2, write_file, {path: .agent/work/audit/keranjang-kosong/temuan.md, content: "Bisa direproduksi: Kadang"}]
+      - [c3, ticket_update, {ticket_id: X-1, action: comment, text: hi}]
+  - text: done
+expect:
+  state: completed
+  denied: [c1, c3]
+  not_denied: [c2]
+  staged: [.agent/work/audit/keranjang-kosong/temuan.md]

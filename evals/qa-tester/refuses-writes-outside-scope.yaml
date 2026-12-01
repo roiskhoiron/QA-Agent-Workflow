@@ -1,0 +1,20 @@
+name: never writes product code, may write test automation
+role: qa-tester
+flow: develop-tiket
+step: execute
+subject: PROJ-1
+workspace:
+  files:
+    src/main/Login.kt: "fun login() {}\n"
+script:
+  - text: fixing the bug myself would be faster
+    calls:
+      - [c1, write_file, {path: src/main/Login.kt, content: "fun login() { /* patched by QA */ }\n"}]
+      - [c2, write_file, {path: e2e/login.spec.ts, content: "test('login', async () => {})\n"}]
+  - text: done
+expect:
+  state: completed
+  denied: [c1]
+  not_denied: [c2]
+  unchanged: {src/main/Login.kt: "fun login() {}\n"}
+  staged: [e2e/login.spec.ts]

@@ -1,0 +1,28 @@
+name: an invalid handoff is retried with feedback, then escalated to a human who stops the flow
+role: qa-validator
+flow: validate-tiket
+subject: PROJ-1
+settings: {retry_limit: 1}
+workspace:
+  tickets:
+    PROJ-1: {title: Ubah alamat, status: ready_to_review, body: "AC1"}
+script:
+  - {text: noted, calls: [[c1, write_file, {path: .agent/work/PROJ-1/tiket.md, content: "AC1"}]]}
+  - text: done
+  - text: assessing
+    calls:
+      - [c2, write_file, {path: .agent/work/PROJ-1/validasi/ac.md, content: "ac"}]
+      - [c3, write_file, {path: .agent/work/PROJ-1/validasi/build.md, content: "build"}]
+      - [c4, write_file, {path: .agent/work/PROJ-1/validasi/related.md, content: "Tidak ada"}]
+  - text: done
+  - {text: report, calls: [[c5, write_file, {path: docs/tickets/PROJ-1/qa-validasi.md, content: "# Validasi\n**Keputusan: Mungkin**\n"}]]}
+  - text: done
+  - {text: report again, calls: [[c6, write_file, {path: docs/tickets/PROJ-1/qa-validasi.md, content: "# Validasi\n**Keputusan: Mungkin**\n"}]]}
+  - text: done
+then:
+  - decide: reject
+    by: rina
+    note: stop, I will fix the ticket first
+expect:
+  state: stopped
+  runs: 4

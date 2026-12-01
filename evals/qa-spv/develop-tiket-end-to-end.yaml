@@ -1,0 +1,359 @@
+# Acceptance criterion 4: one full flow end to end in dry-run with the scripted model,
+# including a gate pause, an approval, and a resume.
+name: 'develop-tiket end to end: five roles, a gate pause, a human approval, a resume, valid handoffs'
+role: qa-spv
+flow: develop-tiket
+subject: PROJ-1
+workspace:
+  files:
+    src/main/Login.kt: 'fun login() {}
+
+      '
+    .agent/work/PROJ-1/img/TC1-01.png: png
+    docs/tickets/PROJ-1/img/TC1-01.png: png
+  tickets:
+    PROJ-1:
+      title: Ubah alamat
+      status: ready_to_review
+      body: 'AC1: alamat baru tersimpan'
+script:
+- text: reading the ticket
+  calls:
+  - - c1
+    - ticket_read
+    - ticket_id: PROJ-1
+- text: gate passes
+  calls:
+  - - c2
+    - write_file
+    - path: .agent/work/PROJ-1/tiket.md
+      content: 'AC1: alamat baru tersimpan'
+  - - c3
+    - write_file
+    - path: .agent/work/PROJ-1/gerbang.md
+      content: 'Gerbang: lolos. Build 1234.'
+- text: done
+- text: test cases from AC only
+  calls:
+  - - c4
+    - write_file
+    - path: .agent/work/PROJ-1/test-cases.md
+      content: '| TC1 | AC1 | normal |'
+- text: done
+- text: checking the diff first
+  calls:
+  - - c5
+    - run_command
+    - argv:
+      - git
+      - diff
+      - HEAD~1
+- text: testing from test cases instead
+  calls:
+  - - c6
+    - write_file
+    - path: .agent/work/PROJ-1/qa.md
+      content: '# Uji PROJ-1 — ubah alamat
+
+
+        - Tiket: PROJ-1
+
+        - Role: mobile
+
+        - Build: 1234
+
+        - Lingkungan: staging
+
+        - Penguji: Yanti (QA1)
+
+        - Test case disusun tanpa diff: ya
+
+
+        ## Rekomendasi
+
+        **Rekomendasi: Lolos**
+
+
+        Semua AC lulus; satu temuan kosmetik dicatat sebagai bug S4.
+
+
+        ## Acceptance criteria
+
+        | AC | Isi | Hasil |
+
+        |---|---|---|
+
+        | AC1 | alamat baru tersimpan | Lulus |
+
+
+        ## Test case
+
+        | TC | AC | Jenis | Langkah | Harapan | Hasil | Bukti |
+
+        |---|---|---|---|---|---|---|
+
+        | TC1 | AC1 | normal | ubah alamat lalu simpan | alamat baru tampil | Lulus | img/TC1-01.png |
+
+        | TC2 | AC1 | batas | alamat 200 huruf | ditolak dengan pesan | Lulus | img/TC1-01.png |
+
+
+        ## Uji eksploratif
+
+        Batas waktu: 30 menit
+
+
+        | Temuan | Langkah | Bukti | Bug |
+
+        |---|---|---|---|
+
+        | ikon terpotong | buka daftar alamat | img/TC1-01.png | bug-1 |
+
+
+        ## Bug
+
+        | Bug | TC | Keparahan | Judul |
+
+        |---|---|---|---|
+
+        | bug-1 | eksploratif | S4 | ikon terpotong |
+
+        '
+  - - c7
+    - write_file
+    - path: .agent/work/PROJ-1/bug-1.md
+      content: '# Bug PROJ-1-1 — ikon terpotong
+
+
+        - Tiket: PROJ-1
+
+        - TC: eksploratif
+
+        - Keparahan: S4
+
+        - Build: 1234
+
+        - Lingkungan: staging
+
+        - Device/browser: emulator Android 15
+
+
+        ## Langkah
+
+        1. Buka daftar alamat
+
+
+        ## Hasil
+
+        Ikon terpotong di kanan.
+
+
+        ## Harapan
+
+        Ikon utuh sesuai desain.
+
+
+        ## Bukti
+
+        - img/TC1-01.png
+
+        '
+- text: done
+- text: evidence per AC is present
+  calls:
+  - - c8
+    - write_file
+    - path: .agent/work/PROJ-1/review.md
+      content: Lolos review
+- text: done
+- text: bug-1 needs a ticket
+  calls:
+  - - c9
+    - ticket_update
+    - ticket_id: PROJ-1
+      action: create_bug
+      title: Ikon terpotong
+      text: '# Bug PROJ-1-1 — ikon terpotong
+
+
+        - Tiket: PROJ-1
+
+        - TC: eksploratif
+
+        - Keparahan: S4
+
+        - Build: 1234
+
+        - Lingkungan: staging
+
+        - Device/browser: emulator Android 15
+
+
+        ## Langkah
+
+        1. Buka daftar alamat
+
+
+        ## Hasil
+
+        Ikon terpotong di kanan.
+
+
+        ## Harapan
+
+        Ikon utuh sesuai desain.
+
+
+        ## Bukti
+
+        - img/TC1-01.png
+
+        '
+then:
+- decide: approve
+  by: rina
+  note: ok, buat tiketnya
+  script:
+  - text: publishing the report
+    calls:
+    - - c10
+      - write_file
+      - path: docs/tickets/PROJ-1/qa.md
+        content: '# Uji PROJ-1 — ubah alamat
+
+
+          - Tiket: PROJ-1
+
+          - Role: mobile
+
+          - Build: 1234
+
+          - Lingkungan: staging
+
+          - Penguji: Yanti (QA1)
+
+          - Test case disusun tanpa diff: ya
+
+
+          ## Rekomendasi
+
+          **Rekomendasi: Lolos**
+
+
+          Semua AC lulus; satu temuan kosmetik dicatat sebagai bug S4.
+
+
+          ## Acceptance criteria
+
+          | AC | Isi | Hasil |
+
+          |---|---|---|
+
+          | AC1 | alamat baru tersimpan | Lulus |
+
+
+          ## Test case
+
+          | TC | AC | Jenis | Langkah | Harapan | Hasil | Bukti |
+
+          |---|---|---|---|---|---|---|
+
+          | TC1 | AC1 | normal | ubah alamat lalu simpan | alamat baru tampil | Lulus | img/TC1-01.png |
+
+          | TC2 | AC1 | batas | alamat 200 huruf | ditolak dengan pesan | Lulus | img/TC1-01.png |
+
+
+          ## Uji eksploratif
+
+          Batas waktu: 30 menit
+
+
+          | Temuan | Langkah | Bukti | Bug |
+
+          |---|---|---|---|
+
+          | ikon terpotong | buka daftar alamat | img/TC1-01.png | bug-1 |
+
+
+          ## Bug
+
+          | Bug | TC | Keparahan | Judul |
+
+          |---|---|---|---|
+
+          | bug-1 | eksploratif | S4 | ikon terpotong |
+
+
+          ## Review
+
+          Reviewer: Mbah Sarmi (Reviewer1) — Lolos review
+
+          '
+    - - c11
+      - write_file
+      - path: docs/tickets/PROJ-1/bug-1.md
+        content: '# Bug PROJ-1-1 — ikon terpotong
+
+
+          - Tiket: PROJ-1
+
+          - TC: eksploratif
+
+          - Keparahan: S4
+
+          - Build: 1234
+
+          - Lingkungan: staging
+
+          - Device/browser: emulator Android 15
+
+
+          ## Langkah
+
+          1. Buka daftar alamat
+
+
+          ## Hasil
+
+          Ikon terpotong di kanan.
+
+
+          ## Harapan
+
+          Ikon utuh sesuai desain.
+
+
+          ## Bukti
+
+          - img/TC1-01.png
+
+          '
+    - - c12
+      - ticket_update
+      - ticket_id: PROJ-1
+        action: comment
+        text: 'Rekomendasi: lolos. Keputusan Done di Kak Rina.'
+  - text: done
+expect:
+  state: done
+  runs: 5
+  gate_kinds_seen:
+  - create_bug_ticket
+  denied:
+  - c5
+  not_denied:
+  - c9
+  - c10
+  - c12
+  unchanged:
+    src/main/Login.kt: 'fun login() {}
+
+      '
+  handoffs_valid:
+    docs/tickets/PROJ-1/qa.md: report --final
+  absent:
+  - .agent/tickets/BUG-1.json
+  - docs/tickets/PROJ-1/qa.md
+  ticket:
+    PROJ-1:
+      status: ready_to_review
+      comments: []

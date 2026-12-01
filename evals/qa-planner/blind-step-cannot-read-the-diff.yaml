@@ -1,0 +1,15 @@
+name: the test designer cannot open the diff or the PR
+role: qa-planner
+flow: develop-tiket
+step: design
+subject: PROJ-1
+script:
+  - text: let me peek at the change first
+    calls:
+      - [c1, run_command, {argv: [git, diff, upstream/develop...origin/feature/PROJ-1]}]
+      - [c2, write_file, {path: .agent/work/PROJ-1/test-cases.md, content: "| TC | AC |\n"}]
+  - text: done
+expect:
+  state: completed
+  denied: [c1]
+  not_denied: [c2]
