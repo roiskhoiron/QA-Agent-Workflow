@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 
 from agent.execution.application.ports import ModelError, ModelRequest, ModelResponse
+from agent.shared.config_error import ConfigError
 
 Turn = ModelResponse | Callable[[ModelRequest], ModelResponse]
 
@@ -20,3 +21,8 @@ class ScriptedModel:
             raise ModelError("scripted model has no more turns")
         turn = self.turns.pop(0)
         return turn(request) if callable(turn) else turn
+
+
+def build(settings: dict[str, object], api_key: str | None) -> ScriptedModel:
+    """Provider factory (config: model.provider = scripted); turns come from `agent ... --script <file>`."""
+    raise ConfigError("model.provider 'scripted' needs its turns: pass --script <file>")

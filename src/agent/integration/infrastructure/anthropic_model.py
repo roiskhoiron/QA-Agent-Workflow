@@ -30,6 +30,7 @@ from agent.execution.application.ports import (
     ToolUseBlock,
 )
 from agent.execution.domain.values import TokenUsage, ToolCall
+from agent.shared.config_error import ConfigError
 
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 BINDING_BETA = "thinking-binding-controls-2026-08-01"
@@ -44,6 +45,25 @@ class AnthropicSettings:
     refusal_fallbacks: str = "default"  # "default" | "none"
     base_delay_seconds: float = 1.0
     max_delay_seconds: float = 30.0
+
+
+def build(settings: dict[str, Any], api_key: str | None) -> AnthropicModelAdapter:
+    """Provider factory (config: model.provider = anthropic)."""
+    if not api_key:
+        raise ConfigError(
+            f"set the {settings.get('api_key_env')} environment variable"
+            " (secrets come from the environment only)"
+        )
+    return AnthropicModelAdapter(
+        AnthropicSettings(
+            settings["name"],
+            settings["effort"],
+            settings["timeout_seconds"],
+            settings["max_retries"],
+            settings["refusal_fallbacks"],
+        ),
+        api_key=api_key,
+    )
 
 
 def is_transient(e: Exception) -> bool:

@@ -4,8 +4,12 @@ The only place that knows every context. State lives under `<workspace>/.agent/`
 
 from __future__ import annotations
 
+import dataclasses
+import importlib
+import importlib.util
 import os
 import secrets
+import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -26,7 +30,6 @@ from agent.integration.infrastructure.redaction import Redactor
 from agent.integration.infrastructure.workspace_tools import ToolSettings, WorkspaceTools
 from agent.interfaces.config import RuntimeConfig, load_runtime_config
 from agent.interfaces.wiring import ExecutionRunner, GateEscalation
-from agent.shared.config_error import ConfigError
 from agent.shared.ids import RunId
 from agent.workflow.application.orchestrator import Workflow, validate_config
 from agent.workflow.application.ports import SpecCatalog
@@ -49,6 +52,24 @@ class _LazyModel:
 class SystemClock:
     def now(self) -> datetime:
         return datetime.now(UTC)
+
+
+PROVIDER_PACKAGE = "agent.integration.infrastructure"
+
+
+def provider_module(name: str) -> str:
+    return f"{PROVIDER_PACKAGE}.{name}_model"
+
+
+def provider_available(name: str) -> bool:
+    module = provider_module(name)
+    return module in sys.modules or importlib.util.find_spec(module) is not None
+
+
+def known_providers() -> list[str]:
+    import agent.integration.infrastructure as pkg
+
+    return sorted(p.stem.removesuffix("_model") for p in Path(pkg.__path__[0]).glob("*_model.py"))
 
 
 def new_run_id() -> RunId:
@@ -132,20 +153,13 @@ class Runtime:
     def model(self) -> ModelPort:
         if self.model_override is not None:
             return self.model_override
+        # The provider is chosen by config alone: model.provider = "x" loads
+        # agent/integration/infrastructure/x_model.py and calls its build(settings, api_key).
         m = self.config.model
-        if m.provider != "anthropic":
-            raise ConfigError(f"model.provider {m.provider!r} needs a script: pass --script <file>")
-        key = self.env.get(m.api_key_env)
-        if not key:
-            raise ConfigError(
-                f"set the {m.api_key_env} environment variable (secrets come from the environment only)"
-            )
-        from agent.integration.infrastructure.anthropic_model import AnthropicModelAdapter, AnthropicSettings
-
-        return AnthropicModelAdapter(
-            AnthropicSettings(m.name, m.effort, m.timeout_seconds, m.max_retries, m.refusal_fallbacks),
-            api_key=key,
-        )
+        module = importlib.import_module(provider_module(m.provider))
+        key = self.env.get(m.api_key_env) if m.api_key_env else None
+        model: ModelPort = module.build(dataclasses.asdict(m), key)
+        return model
 
     # ---------- application services ----------
     @cached_property
@@ -189,6 +203,10 @@ class Runtime:
         out = validate_config(self.catalog, frozenset(self.policies), frozenset(self.profiles))
         if not (self.spec_root / "bin/qa-check.py").is_file():
             out.append(f"{self.spec_root}/bin/qa-check.py not found (handoff checks need it)")
+        if not provider_available(self.config.model.provider):
+            out.append(
+                f"model.provider {self.config.model.provider!r} has no adapter; known: {known_providers()}"
+            )
         if not self.workspace.is_dir():
             out.append(f"workspace {self.workspace} is not a folder")
         return out

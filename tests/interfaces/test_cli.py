@@ -27,9 +27,61 @@ def test_validate_config_on_the_real_specs(capsys: pytest.CaptureFixture[str], t
 
 def test_invalid_config_exits_2(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     bad = tmp_path / "runtime.yaml"
-    bad.write_text("model:\n  provider: openai\n")
+    bad.write_text("model:\n  effort: extreme\n")
     assert main(["--workspace", str(tmp_path), "--config", str(bad), "validate-config"]) == 2
-    assert "model.provider must be one of" in capsys.readouterr().err
+    assert "model.effort must be one of" in capsys.readouterr().err
+
+
+def test_unknown_provider_is_reported_with_the_known_ones(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    cfg = tmp_path / "runtime.yaml"
+    cfg.write_text("model:\n  provider: openai\n")
+    assert main(["--workspace", str(tmp_path), "--config", str(cfg), "validate-config"]) == 1
+    assert (
+        "model.provider 'openai' has no adapter; known: ['anthropic', 'scripted']" in capsys.readouterr().out
+    )
+
+
+def test_swapping_the_provider_needs_only_config_and_one_adapter(
+    capsys: pytest.CaptureFixture[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A new provider = one module `integration/infrastructure/<name>_model.py` with build(); nothing else."""
+    import sys
+    import types
+
+    from agent.execution.application.ports import ModelResponse
+    from agent.execution.domain.values import TokenUsage
+
+    seen: dict[str, object] = {}
+
+    class EchoModel:
+        def complete(self, request: object) -> ModelResponse:
+            return ModelResponse("nothing to do", (), TokenUsage(1, 1))
+
+    def build(settings: dict[str, object], api_key: str | None) -> EchoModel:
+        seen.update(settings=settings, api_key=api_key)
+        return EchoModel()
+
+    module = types.ModuleType("agent.integration.infrastructure.echo_model")
+    module.build = build  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "agent.integration.infrastructure.echo_model", module)
+    monkeypatch.setenv("ECHO_KEY", "k-123456")
+    cfg = tmp_path / "runtime.yaml"
+    cfg.write_text(
+        (REPO / "config/runtime.yaml")
+        .read_text()
+        .replace("provider: anthropic", "provider: echo")
+        .replace("api_key_env: ANTHROPIC_API_KEY", "api_key_env: ECHO_KEY")
+    )
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    code = main(["--workspace", str(ws), "--config", str(cfg), "run", "audit-issue", "keranjang"])
+    captured = capsys.readouterr()
+    out = captured.out
+    # ran with the echo provider; it writes nothing, so the step is retried and then escalated
+    assert code in (1, 3) and "audit-issue" in out, captured.err
+    assert seen["api_key"] == "k-123456" and seen["settings"]["provider"] == "echo"  # type: ignore[index]
 
 
 @pytest.mark.parametrize(

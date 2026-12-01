@@ -80,7 +80,6 @@ SECTIONS: dict[str, type[Any]] = {
     "secrets": SecretsConfig,
 }
 CHOICES = {
-    ("model", "provider"): {"anthropic", "scripted"},
     ("model", "effort"): {"low", "medium", "high", "xhigh", "max"},
     ("model", "refusal_fallbacks"): {"default", "none"},
     ("platforms", "ticket"): {"local"},
