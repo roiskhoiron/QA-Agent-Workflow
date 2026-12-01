@@ -64,20 +64,65 @@ def test_cannot_add_step_after_failed() -> None:
         step(run)
 
 
-def test_reaching_max_steps_stops_the_run() -> None:
+def test_reaching_max_steps_stops_the_run_before_the_next_step() -> None:
     run = new_run(max_steps=2)
+    assert run.check_limits(now=NOW)
     step(run)
     step(run)
+    assert run.status is RunStatus.RUNNING  # the last step may still complete the run
+    assert not run.check_limits(now=NOW)
     assert run.status is RunStatus.FAILED
     assert run.stop_reason is StopReason.MAX_STEPS
+
+
+def test_final_step_at_the_limit_can_complete() -> None:
+    run = new_run(max_steps=1)
+    step(run)
+    run.complete("done", now=NOW)
+    assert run.stop_reason is StopReason.COMPLETED
+
+
+def test_never_more_than_max_steps() -> None:
+    run = new_run(max_steps=1)
+    step(run)
+    with pytest.raises(RunInvariantError):
+        step(run)
 
 
 def test_exceeding_token_budget_stops_the_run() -> None:
     run = new_run(budget=TokenBudget(100, 100))
     step(run, usage=TokenUsage(101, 1))
+    assert not run.check_limits(now=NOW)
     assert run.stop_reason is StopReason.TOKEN_BUDGET
     with pytest.raises(RunInvariantError):
         step(run)
+
+
+def test_brief_is_kept_in_the_log() -> None:
+    run = Run.start(
+        RunId("r2"),
+        flow="f",
+        role="qa-spv",
+        subject="PROJ-1",
+        max_steps=1,
+        budget=TokenBudget(1, 1),
+        dry_run=False,
+        now=NOW,
+        system="sys",
+        task="do",
+        tools=("read_file",),
+        profiles=("blind",),
+        outputs=("a.md",),
+    )
+    copy = Run.replay(run.events)
+    assert copy.started is not None
+    assert (
+        copy.started.system,
+        copy.started.tools,
+        copy.started.profiles,
+        copy.started.outputs,
+        copy.dry_run,
+    ) == ("sys", ("read_file",), ("blind",), ("a.md",), False)
 
 
 def test_every_tool_call_needs_a_result() -> None:

@@ -48,9 +48,6 @@ class TokenBudget:
     def exceeded_by(self, usage: TokenUsage) -> bool:
         return usage.input_tokens > self.max_input_tokens or usage.output_tokens > self.max_output_tokens
 
-    def nearly_spent(self, usage: TokenUsage, ratio: float = 0.8) -> bool:
-        return usage.input_tokens >= self.max_input_tokens * ratio
-
 
 @dataclass(frozen=True)
 class ToolCall:

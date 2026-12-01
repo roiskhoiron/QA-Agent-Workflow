@@ -68,6 +68,7 @@ class Run:
     handoffs: list[HandoffProduced] = field(default_factory=list)
     decisions: list[RunResumed] = field(default_factory=list)
     usage: TokenUsage = field(default_factory=TokenUsage)
+    started: RunStarted | None = None
     events: list[RunEvent] = field(default_factory=list)  # every event, in order
     _new: list[RunEvent] = field(default_factory=list, repr=False)  # not yet persisted
 
@@ -84,6 +85,11 @@ class Run:
         budget: TokenBudget,
         dry_run: bool,
         now: datetime,
+        system: str = "",
+        task: str = "",
+        tools: tuple[str, ...] = (),
+        profiles: tuple[str, ...] = (),
+        outputs: tuple[str, ...] = (),
     ) -> Run:
         if max_steps <= 0:
             raise RunInvariantError("max_steps must be positive")
@@ -99,6 +105,11 @@ class Run:
                 budget.max_input_tokens,
                 budget.max_output_tokens,
                 dry_run,
+                system,
+                task,
+                tools,
+                profiles,
+                outputs,
             )
         )
         return run
@@ -156,11 +167,18 @@ class Run:
                 context_trimmed,
             )
         )
+
+    def check_limits(self, *, now: datetime) -> bool:
+        """Before each model call: stop the run if max_steps or the token budget is used up.
+
+        Returns True when the run may take another step."""
+        self._require_running("check limits")
         assert self.budget is not None
         if self.budget.exceeded_by(self.usage):
             self.fail(StopReason.TOKEN_BUDGET, f"usage {self.usage.total} tokens exceeds the budget", now=now)
-        elif self.steps_left == 0 and not self.is_stopped and self.status is RunStatus.RUNNING:
+        elif self.steps_left <= 0:
             self.fail(StopReason.MAX_STEPS, f"reached max_steps={self.max_steps}", now=now)
+        return not self.is_stopped
 
     def request_gate(self, gate_id: str, kind: str, reason: str, *, now: datetime, call_id: str = "") -> None:
         self._require_running("request a gate")
@@ -234,6 +252,7 @@ class Run:
 
     def _apply(self, e: RunEvent) -> None:
         if isinstance(e, RunStarted):
+            self.started = e
             self.flow, self.role, self.subject = e.flow, e.role, e.subject
             self.max_steps, self.dry_run = e.max_steps, e.dry_run
             self.budget = TokenBudget(e.max_input_tokens, e.max_output_tokens)

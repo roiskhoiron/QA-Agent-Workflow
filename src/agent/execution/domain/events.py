@@ -19,6 +19,12 @@ class RunStarted(DomainEvent):
     max_input_tokens: int
     max_output_tokens: int
     dry_run: bool
+    # the brief, so a resumed run is rebuilt from the log alone
+    system: str = ""
+    task: str = ""
+    tools: tuple[str, ...] = ()
+    profiles: tuple[str, ...] = ()
+    outputs: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
