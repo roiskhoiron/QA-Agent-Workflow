@@ -21,7 +21,7 @@ agent = "agent.interfaces.cli.main:main"
 where = ["src"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests/unit"]
+testpaths = ["tests/unit", "tests/application"]
 addopts = "-q"
 
 [tool.ruff]
@@ -31,6 +31,9 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["agent", "tests"]
 
 [tool.mypy]
 python_version = "3.11"
