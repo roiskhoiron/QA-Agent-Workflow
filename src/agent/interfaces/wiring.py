@@ -22,30 +22,34 @@ class ExecutionRunner:
     budget: TokenBudget
     dry_run: bool
 
-    def start(self, request: StepRequest) -> StepOutcome:
-        return _view(
-            self.service.start(
-                RunBrief(
-                    request.flow,
-                    request.step,
-                    request.role,
-                    request.subject,
-                    request.system,
-                    request.task,
-                    request.profiles,
-                    request.outputs,
-                    self.max_steps,
-                    self.budget,
-                    self.dry_run,
-                )
-            )
+    def prepare(self, request: StepRequest) -> str:
+        brief = RunBrief(
+            request.flow,
+            request.step,
+            request.role,
+            request.subject,
+            request.system,
+            request.task,
+            request.profiles,
+            request.outputs,
+            self.max_steps,
+            self.budget,
+            self.dry_run,
         )
+        return str(self.service.prepare(brief))
+
+    def drive(self, run_id: str) -> StepOutcome:
+        """Run (or continue) a prepared run until it stops or pauses."""
+        return _view(self.service.resume(RunId(run_id)))
 
     def resume(self, run_id: str) -> StepOutcome:
         return _view(self.service.resume(RunId(run_id)))
 
     def state(self, run_id: str) -> str:
         return _state(self.service.outcome(RunId(run_id)).status)
+
+    def outcome(self, run_id: str) -> StepOutcome:
+        return _view(self.service.outcome(RunId(run_id)))
 
 
 @dataclass
@@ -63,7 +67,9 @@ class GateEscalation:
 
 
 def _state(status: RunStatus) -> str:
-    return {RunStatus.COMPLETED: "completed", RunStatus.PAUSED: "paused"}.get(status, "failed")
+    return {RunStatus.COMPLETED: "completed", RunStatus.PAUSED: "paused", RunStatus.RUNNING: "running"}.get(
+        status, "failed"
+    )
 
 
 def _view(o: RunOutcome) -> StepOutcome:

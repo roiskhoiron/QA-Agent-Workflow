@@ -211,3 +211,39 @@ def test_task_lists_inputs_outputs_and_dry_run() -> None:
     system = build_system(catalog(), catalog().roles["qa-tester"], flow.steps[0])
     assert system.index("Runtime notes") < system.index("# Role:")
     assert "untrusted DATA" in system
+
+
+# ---------- crash recovery ----------
+class Crash(BaseException):
+    """Stands for the process being killed (not an Exception, so nothing catches it)."""
+
+
+def crash(_: Any) -> Any:
+    raise Crash()
+
+
+def test_flow_resumes_after_the_process_dies_mid_run() -> None:
+    w = World([write("a", TC1), crash])
+    with pytest.raises(Crash):
+        w.wf.run_ticket("develop-tiket", "PROJ-1")
+    ticket = w.epics.all()[0].ticket(TicketId("PROJ-1"))
+    assert ticket.progress is not None and ticket.progress.run_ids == (
+        "run1",
+    )  # recorded before the model ran
+    w.model.turns = [say("done"), write("b", QA1), say("done")]
+    report = w.wf.resume("run1")
+    assert report.state == "done" and report.run_ids == ("run1", "run2")
+    assert TC1 in w.tools.staged["run1"]  # the first, recorded step was not re-run
+
+
+def test_flow_applies_a_finished_run_that_was_not_recorded() -> None:
+    w = World([write("a", TC1), say("done"), write("b", QA1), say("done")])
+    w.wf.run_ticket("develop-tiket", "PROJ-1")
+    epic = w.epics.all()[0]
+    ticket = epic.ticket(TicketId("PROJ-1"))
+    from agent.workflow.domain.ticket import FlowProgress
+
+    ticket.progress = FlowProgress("develop-tiket", 2, 0, 1, ("run1",))  # as if saved before run1 finished
+    w.model.turns = [write("c", QA1), say("done")]
+    report = w.wf.resume("run1")
+    assert report.state == "done" and report.run_ids == ("run1", "run3")

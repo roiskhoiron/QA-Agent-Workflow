@@ -77,10 +77,17 @@ class Workflow:
         return [self.run_ticket(flow_name, t, epic_id) for t in ticket_ids]
 
     def resume(self, run_id: str) -> FlowReport:
-        """ResumeRun: continue the flow whose current run is `run_id`, after its gate was decided."""
+        """ResumeRun: continue the flow whose current run is `run_id`, after its gate was decided,
+        or after the process stopped mid-flow (the run is resumed, or its finished outcome is applied)."""
         epic, ticket = self._find_by_run(run_id)
         p = ticket.progress
         assert p is not None
+        if p.state is FlowState.RUNNING:
+            state = self.runner.state(run_id)
+            outcome = self.runner.resume(run_id) if state == "running" else self.runner.outcome(run_id)
+            self._handle(ticket, outcome)
+            self.epics.save(epic)
+            return self._advance(epic, ticket)
         if p.state is not FlowState.PAUSED:
             raise WorkflowError(f"{ticket.ticket_id} is {p.state.value}, not waiting for a gate")
         if self.runner.state(run_id) == "paused":
@@ -123,7 +130,7 @@ class Workflow:
                 step = flow.steps[p.step_index]
                 role = self.catalog.roles[step.role]
                 subject = str(ticket.ticket_id)
-                outcome = self.runner.start(
+                run_id = self.runner.prepare(
                     StepRequest(
                         flow.name,
                         step.name,
@@ -135,8 +142,9 @@ class Workflow:
                         outputs_for(step, subject),
                     )
                 )
-                ticket.attempt_started(outcome.run_id)
-                self._handle(ticket, outcome)
+                ticket.attempt_started(run_id)
+                self.epics.save(epic)  # the ticket knows its run before the model is called
+                self._handle(ticket, self.runner.drive(run_id))
             self.epics.save(epic)
             p = ticket.progress
             assert p is not None

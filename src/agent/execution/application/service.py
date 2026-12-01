@@ -121,6 +121,10 @@ class RunService:
     # ---------- use cases ----------
     def start(self, brief: RunBrief) -> RunOutcome:
         """StartRun: create a run for one role step and drive it until it stops or pauses."""
+        return self.resume(self.prepare(brief))
+
+    def prepare(self, brief: RunBrief) -> RunId:
+        """Create and persist a run without calling the model, so callers can record its id first."""
         offered = self._offered_tools(brief.role)
         run = Run.start(
             self.new_run_id(),
@@ -138,11 +142,16 @@ class RunService:
             outputs=brief.outputs,
         )
         self._save(run)
-        return self._drive(run)
+        return run.run_id
 
     def resume(self, run_id: RunId) -> RunOutcome:
-        """ResumeRun: apply the human decision on the pending gate, then continue the loop."""
+        """ResumeRun: apply the human decision on the pending gate, then continue the loop.
+
+        A run that stopped mid-flight (process killed while `running`) continues from its last recorded
+        step; a step that was not recorded runs again."""
         run = Run.replay(self.runs.load(run_id))
+        if run.status is RunStatus.RUNNING:
+            return self._drive(run)
         if run.status is not RunStatus.PAUSED or run.pending_gate_id is None:
             raise RunNotResumable(f"run {run_id} is {run.status.value}, not waiting for a gate")
         decision = self.gates.decision(run.pending_gate_id)
