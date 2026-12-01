@@ -16,8 +16,27 @@ Rancangan lengkap: [Draft: Agent Workflow QA](https://claude.ai/code/artifact/1c
 
 Status: **v0.1, kerangka awal**. Siap dicoba di tiket nyata; keputusan yang masih terbuka di rancangan memakai nilai sementara (lihat [rancangan](docs/rancangan.md#keputusan-sementara)).
 
+## Runtime agentic (`agent` CLI)
+
+Sejak **agentic-1.0**, spec di repo ini bisa dijalankan **tanpa Claude Code atau harness lain**. Runtime `agent` (Python, `src/agent/`) memuat skill, peran, dan flow dari spec sebagai konfigurasi, lalu menjalankan loop agen sendiri: cek izin per peran, gerbang persetujuan manusia, log event yang bisa dilanjutkan, dan dry-run sebagai default.
+
+**Pernyataan ketergantungan:** model bisa diganti (cukup ubah `config/runtime.yaml` + satu adapter, default Anthropic `claude-opus-5-5`); harness dimiliki sendiri (tidak memakai agent framework apa pun).
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -e ".[runtime,dev]"
+.venv/bin/agent validate-config                 # spec + config konsisten?
+.venv/bin/agent eval                            # 11 eval dengan model tiruan, tanpa jaringan
+export ANTHROPIC_API_KEY=...                    # kunci hanya dari environment
+cd ~/work/app && agent run validate-tiket PROJ-1   # dry-run; tulis ditahan di .agent/staged/
+agent status; agent approve <gate> --by <nama>; agent resume <run>
+```
+
+Detail arsitektur, izin, dan gerbang: [docs/runtime.md](docs/runtime.md) · batasan yang jujur: [docs/known-gaps.md](docs/known-gaps.md) · istilah: [docs/glossary.md](docs/glossary.md).
+
+Cara lama (memasang spec ke coding agent seperti Claude Code) tetap ada sebagai opsi di `adapters/claude-code/`.
+
 ## Daftar isi
-1. [Mulai cepat](#mulai-cepat) dan [istilah](#istilah) (di halaman ini)
+1. [Mulai cepat](#mulai-cepat-lewat-coding-agent) dan [istilah](#istilah) (di halaman ini)
 2. [Alur kerja](docs/alur-kerja.md): lima perintah, skill set tiap perintah, papan kanban
 3. [Tim agen](docs/tim-agen.md): peran, nama, model, aturan independensi
 4. [Pagar keamanan](docs/pagar-keamanan.md): yang diblokir `qa-guard.sh`, kapan agen berhenti dan bertanya
@@ -26,11 +45,11 @@ Status: **v0.1, kerangka awal**. Siap dicoba di tiket nyata; keputusan yang masi
 7. [Masalah umum](docs/masalah-umum.md)
 8. [Rancangan dan keputusan sementara](docs/rancangan.md)
 
-## Mulai cepat
+## Mulai cepat (lewat coding agent)
 
 ```bash
 git clone https://github.com/roiskhoiron/QA-Agent-Workflow ~/qa-agent-workflow
-bash ~/qa-agent-workflow/install.sh                 # menu: pilih coding agent + scope
+bash ~/qa-agent-workflow/adapters/claude-code/install.sh   # opsional: pasang ke coding agent
 bash ~/qa-agent-workflow/tests/run.sh               # harus "ALL PASS"
 ```
 
@@ -76,9 +95,12 @@ Saat pertama dipakai di sebuah project, agen **bertanya** platform tiket (Jira /
 | `skills/_shared/` | Aturan bersama: `rules.md`, `tools.md`, `credentials.md`, `report-format.md` |
 | `agents/` | 11 peran agen (`qa-*.md`: model, tugas, larangan) |
 | `bin/` | `qa-check.py` (pemeriksa dokumen), `qa-mode.sh`, kunci device/akun, `annotate.py` |
-| `hooks/qa-guard.sh` | Pagar keamanan QA |
+| `src/agent/` | Runtime agentic (DDD): `workflow`, `execution`, `governance`, `integration`, `interfaces/cli` |
+| `config/` | `runtime.yaml`, `policies.yaml`, `flows.yaml` untuk runtime |
+| `evals/` | Eval per peran (model tiruan) |
+| `adapters/claude-code/` | Opsional: installer harness, hook `qa-guard.sh`, `qa-mode.sh`, template harness |
 | `templates/` | Template dokumen QA, instruksi agen, `qa.local.properties` |
-| `tests/` | Tes: `bash tests/run.sh` |
+| `tests/` | Tes Python (`pytest`) dan bash (`bash tests/run.sh`) |
 | `docs/` | Panduan lengkap |
 
 ## Merawat dokumen ini
