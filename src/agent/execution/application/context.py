@@ -43,7 +43,7 @@ def build_context(run: Run, *, context_tokens: int, keep_recent_steps: int = 2) 
     for step in run.steps:
         blocks: list[TextBlock | ToolUseBlock] = [TextBlock(step.text)] if step.text else []
         blocks += [ToolUseBlock(c) for c in step.tool_calls]
-        assistant = Message("assistant", tuple(blocks) or (TextBlock("(no text)"),))
+        assistant = Message("assistant", tuple(blocks) or (TextBlock("(no text)"),), step.assistant_raw)
         results: list[ToolResultBlock] = []
         for call in step.tool_calls:
             final = run.result_for(call.call_id)

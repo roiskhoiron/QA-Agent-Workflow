@@ -38,6 +38,7 @@ class StepCompleted(DomainEvent):
     usage: TokenUsage
     duration_ms: int
     context_trimmed: int = 0  # number of old tool results summarized/dropped before this step
+    assistant_raw: str = ""  # opaque provider payload of the assistant turn, replayed unchanged
 
 
 @dataclass(frozen=True)

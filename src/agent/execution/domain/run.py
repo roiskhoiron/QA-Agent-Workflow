@@ -49,6 +49,7 @@ class Step:
     tool_results: tuple[ToolResult, ...]
     usage: TokenUsage
     duration_ms: int
+    assistant_raw: str = ""
 
 
 @dataclass
@@ -144,6 +145,7 @@ class Run:
         duration_ms: int,
         now: datetime,
         context_trimmed: int = 0,
+        assistant_raw: str = "",
     ) -> None:
         """Add a finished step, then stop the run if a limit is reached."""
         self._require_running("add a step")
@@ -165,6 +167,7 @@ class Run:
                 usage,
                 duration_ms,
                 context_trimmed,
+                assistant_raw,
             )
         )
 
@@ -259,7 +262,16 @@ class Run:
             self.status = RunStatus.RUNNING
         elif isinstance(e, StepCompleted):
             self.steps.append(
-                Step(e.index, e.role, e.text, e.tool_calls, e.tool_results, e.usage, e.duration_ms)
+                Step(
+                    e.index,
+                    e.role,
+                    e.text,
+                    e.tool_calls,
+                    e.tool_results,
+                    e.usage,
+                    e.duration_ms,
+                    e.assistant_raw,
+                )
             )
             self.usage = self.usage + e.usage
         elif isinstance(e, GateRequested):

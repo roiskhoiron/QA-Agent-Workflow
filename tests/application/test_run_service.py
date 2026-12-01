@@ -288,3 +288,38 @@ def test_old_tool_results_are_trimmed_near_the_limit_and_recorded() -> None:
     assert big in contents[-1]  # the most recent results stay intact
     trimmed = [e.context_trimmed for e in w.runs.load(RunId("run1")) if isinstance(e, StepCompleted)]
     assert max(trimmed) > 0
+    assert last.history_edited  # the adapter must tell the provider that earlier turns changed
+
+
+# ---------- provider payload, refusal, truncation ----------
+def test_assistant_payload_is_replayed_unchanged_and_trim_is_flagged() -> None:
+    from dataclasses import replace
+
+    first = replace(say("read", ("c1", "read_file", {"path": "a"})), raw='{"opaque": "thinking+tool_use"}')
+    w = World([first, say("done")], files={"a": "x"})
+    w.service.start(w.brief())
+    assistant = w.model.requests[1].messages[1]
+    assert assistant.role == "assistant" and assistant.raw == '{"opaque": "thinking+tool_use"}'
+    assert w.model.requests[1].history_edited is False
+
+
+def test_refusal_stops_without_running_tools() -> None:
+    from dataclasses import replace
+
+    refused = replace(
+        say("partial", ("c1", "write_file", {"path": OUT, "content": "x"})),
+        stop="refusal",
+        note="category=cyber",
+    )
+    w = World([refused])
+    out = w.service.start(w.brief())
+    assert out.stop_reason is StopReason.FATAL_ERROR and "refused: category=cyber" in out.detail
+    assert w.tools.executed == [] and w.run().steps[0].tool_calls == ()
+
+
+def test_truncated_final_answer_is_not_completed() -> None:
+    from dataclasses import replace
+
+    w = World([replace(say("half an answ"), stop="max_tokens")])
+    out = w.service.start(w.brief())
+    assert out.stop_reason is StopReason.FATAL_ERROR and "max_tokens" in out.detail

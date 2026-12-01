@@ -77,7 +77,7 @@ class RunBrief:
 @dataclass(frozen=True)
 class LoopSettings:
     context_tokens: int = 150_000
-    max_output_tokens_per_turn: int = 4_096
+    max_output_tokens_per_turn: int = 16_000
     max_denials_in_a_row: int = 3
 
 
@@ -185,10 +185,32 @@ class RunService:
                         ctx.messages,
                         self._offered_tools(run.role, run.started.tools if run.started else ()),
                         self.settings.max_output_tokens_per_turn,
+                        history_edited=ctx.trimmed > 0,
                     )
                 )
             except ModelError as e:
                 run.fail(StopReason.FATAL_ERROR, f"model error: {e}", now=self.clock.now())
+                break
+            elapsed = int((self.clock.now() - started).total_seconds() * 1000)
+            if response.stop in ("refusal", "max_tokens") and not (
+                response.stop == "max_tokens" and response.tool_calls
+            ):
+                # a refusal may carry partial output: record what was said, run none of its tool calls
+                run.record_step(
+                    text=response.text,
+                    tool_calls=(),
+                    tool_results=(),
+                    usage=response.usage,
+                    duration_ms=elapsed,
+                    now=self.clock.now(),
+                    context_trimmed=ctx.trimmed,
+                )
+                why = "the model refused" if response.stop == "refusal" else "the answer hit max_tokens"
+                run.fail(
+                    StopReason.FATAL_ERROR,
+                    f"{why}{': ' + response.note if response.note else ''}",
+                    now=self.clock.now(),
+                )
                 break
             results: list[ToolResult] = []
             gate: tuple[ToolCall, str, str] | None = None  # (call, kind, reason)
@@ -198,7 +220,7 @@ class RunService:
                 if wants_gate is not None:
                     gate = (call, *wants_gate)
             denials = denials + 1 if results and all(r.denied for r in results) else 0
-            elapsed = int((self.clock.now() - started).total_seconds() * 1000)
+            elapsed = int((self.clock.now() - started).total_seconds() * 1000)  # model + tools
             run.record_step(
                 text=response.text,
                 tool_calls=response.tool_calls,
@@ -207,6 +229,7 @@ class RunService:
                 duration_ms=elapsed,
                 now=self.clock.now(),
                 context_trimmed=ctx.trimmed,
+                assistant_raw=response.raw,
             )
             if gate is not None:
                 call, kind, reason = gate

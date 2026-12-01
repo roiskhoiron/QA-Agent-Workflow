@@ -45,6 +45,7 @@ Block = TextBlock | ToolUseBlock | ToolResultBlock
 class Message:
     role: Literal["user", "assistant"]
     blocks: tuple[Block, ...]
+    raw: str = ""  # assistant turn exactly as the provider returned it (opaque); adapters replay it unchanged
 
 
 @dataclass(frozen=True)
@@ -53,6 +54,7 @@ class ModelRequest:
     messages: tuple[Message, ...]
     tools: tuple[ToolSpec, ...]
     max_output_tokens: int
+    history_edited: bool = False  # earlier turns were trimmed; provider-bound reasoning may no longer match
 
 
 @dataclass(frozen=True)
@@ -60,7 +62,9 @@ class ModelResponse:
     text: str
     tool_calls: tuple[ToolCall, ...]
     usage: TokenUsage
-    stop: Literal["end_turn", "tool_use", "max_tokens"] = "end_turn"
+    stop: Literal["end_turn", "tool_use", "max_tokens", "refusal"] = "end_turn"
+    raw: str = ""  # opaque provider payload of this assistant turn
+    note: str = ""  # provider detail worth logging (e.g. refusal category, fallback model)
 
 
 class ModelError(Exception):
