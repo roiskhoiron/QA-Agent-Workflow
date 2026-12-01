@@ -26,6 +26,8 @@ Status of each term: **spec** = defined in the specs today; **runtime** = introd
 | `FlowStep` | langkah | One position in a flow: skill + role + expected handoff | spec (`develop-tiket` step table) |
 | `Handoff` | berkas serah terima (e.g. `tiket.md`, `gerbang.md`, `test-cases.md`, `qa.md`, `bug-N.md`) | The artifact a step produces for the next role; has inputs, outputs, status, next role | spec (files named in each skill's "Hasil") |
 | `Epic` | — (closest: batch of tickets on one build, or tickets under one release ticket `rilis vX.Y.Z`) | Aggregate root that owns tickets for a `RunEpic` | **runtime**: required by the mission; see open question Q2 in `agentic-migration-plan.md` |
+| `Epic.close()` / `Ticket.mark_done(approved_by)` / `Ticket.return_to_progress(approved_by)` / `Ticket.start_testing()` / `Ticket.recommend()` | tutup / Done oleh QA manusia / kembalikan ke In Progress (setelah izin) / In Testing / rekomendasi | Ticket commands; human-only ones refuse agent names (`qa-*`) | spec |
+| `HandoffStatus` | — | `expected`, `produced`, `valid`, `invalid` (valid = passed `qa-check.py` where a rule set exists) | runtime |
 | `Gatekeeping` result | gerbang uji (`gate-validation`: lolos / cek singkat / cek build ulang / berhenti) | Automated entry check of `develop-tiket`. **Not** a governance `Gate` (no human) | spec |
 | `Independence` rules | tiga aturan independensi | Test cases without diff/plan; separate worker; delivery test results are not evidence | spec |
 | `BlindMode` | mode buta | Policy profile that denies diff-revealing commands | spec |
@@ -41,6 +43,8 @@ Status of each term: **spec** = defined in the specs today; **runtime** = introd
 | `Step` | langkah agen | One model turn plus its tool calls, owned by `Run` | runtime |
 | `ToolCall` / `ToolResult` | perintah / hasil alat | Value objects; a tool result is untrusted data | runtime |
 | `TokenBudget` | — | Max input/output tokens for a run | runtime |
+| `RunStatus` | — | `running`, `paused` (waiting for a gate), `completed`, `failed` | runtime |
+| `TokenUsage` | — | Input/output tokens used so far | runtime |
 | `StopReason` | — | `completed`, `max_steps`, `token_budget`, `gate_pending`, `policy_denied`, `fatal_error` | runtime |
 
 ## governance (supporting)
@@ -50,7 +54,10 @@ Status of each term: **spec** = defined in the specs today; **runtime** = introd
 | `PermissionPolicy` | pagar keamanan / "Selalu diblokir" | Deny by default; per role: allowed tools, `PathScope`, command allowlist, write-requires-approval | spec (`rules.md`, `qa-guard.sh`) |
 | `PathScope` | pola path otomasi uji + dokumen QA | Value object: glob list a role may write | spec (`qa-guard.sh` `DEFAULT_TEST_PATHS`) |
 | `Gate` | "Selalu berhenti dan tanya" | A human decision point that pauses a run (`gate_pending`) | spec |
-| `GateKind` | — | `create_bug_ticket`, `return_ticket`, `build_mismatch`, `missing_credentials`, `unclear_ac`, `resource_busy`, `write_approval`, `retry_exhausted` | spec (6 items in `rules.md`) + runtime (`write_approval`, `retry_exhausted`) |
+| `Profile` | mode QA / mode buta / mode audit | Extra command rules or read-only switch layered on a role policy; can only restrict | spec |
+| `CommandRule` / `Effect` | daftar perintah yang boleh / dilarang | Ordered argv patterns, first match wins, no match = deny | spec (`qa-guard.sh`) |
+| `Decision` / `Verdict` | — | Policy answer: `allow`, `deny`, `require_approval` + reason | runtime |
+| `GateKind` | — | `create_bug_ticket`, `return_ticket`, `build_mismatch`, `missing_credentials`, `unclear_ac`, `resource_busy`, `readiness_stop`, `write_approval`, `retry_exhausted` | spec (6 items in `rules.md`) + runtime (`write_approval`, `retry_exhausted`) |
 | `Approval` | izin / "ya" dari user | Human answer to a gate: approved or rejected, with who and when | spec |
 
 ## integration (generic)
@@ -65,4 +72,4 @@ Status of each term: **spec** = defined in the specs today; **runtime** = introd
 
 ## Domain events
 
-`RunStarted`, `StepCompleted`, `GateRequested`, `GateApproved`, `GateRejected`, `HandoffProduced`, `RunCompleted`, `RunFailed` (runtime terms; names fixed by the mission).
+`RunStarted`, `StepCompleted`, `GateRequested`, `GateApproved`, `GateRejected`, `HandoffProduced`, `RunCompleted`, `RunFailed` (runtime terms; names fixed by the mission). Execution-internal: `RunResumed` (a pending gate was decided; carries the result of the tool call that waited).

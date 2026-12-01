@@ -6,8 +6,8 @@ Progress log (update before stopping, so work can resume):
 
 | Phase | Status | Commit(s) |
 |---|---|---|
-| 0 Audit, language, plan | done, **waiting for approval** | `docs:` commits on `develop` |
-| 1 Domain model | not started | |
+| 0 Audit, language, plan | done; Q1 answered (QA-Agent-Workflow), Q2–Q7 proceed with the proposals in §7 | `7b930ae`, `c8933fe` |
+| 1 Domain model | done | `b23108b` tooling, `96785b0` execution, `dad1fbf`+`bb92b6f` governance, workflow commit after `bb92b6f` |
 | 2 Application layer | not started | |
 | 3 Infrastructure | not started | |
 | 4 Interface, observability, evals | not started | |
