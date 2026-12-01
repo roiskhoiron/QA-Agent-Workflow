@@ -1,0 +1,42 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: python -m pip install -e ".[runtime,dev]"
+      - name: Lint
+        run: |
+          ruff check src tests
+          ruff format --check src tests
+      - name: Types
+        run: |
+          mypy
+          mypy tests
+      - name: Architecture (import-linter)
+        run: lint-imports
+      - name: Tests
+        run: pytest
+      - name: Validate the specs as configuration
+        run: agent validate-config
+      - name: Evals (scripted model, no network)
+        run: agent eval
+      - name: Spec and harness-adapter tests (bash)
+        run: |
+          sudo apt-get install -y jq
+          bash tests/run.sh
